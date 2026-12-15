@@ -152,6 +152,19 @@
       padding: 7px 10px;
     }
 
+    .btn-rain {
+      background: linear-gradient(180deg, #3c9ee7 0%, #1e62a0 100%);
+    }
+
+    .btn-rain.active {
+      background: linear-gradient(180deg, #56c8ff 0%, #1d75bd 100%);
+      box-shadow: 0 0 0 2px #bdf0ff, 0 3px 0 rgba(0, 0, 0, 0.32);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #9c7246 0%, #6b4622 100%);
+    }
+
     /* Contenedor adaptable del Canvas y pantallas superpuestas */
     .stage-wrap {
       position: relative;
@@ -386,8 +399,59 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin: 12px 0 16px;
+      margin: 10px 0 12px;
       text-align: left;
+    }
+
+    .map-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 0 0 12px;
+      text-align: left;
+    }
+
+    .map-card {
+      background: rgba(255, 255, 255, 0.78);
+      border: 3px solid #b38047;
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--text-main);
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .map-card:hover {
+      transform: translateY(-1px);
+      border-color: #d97f17;
+    }
+
+    .map-card.selected {
+      background: #fff1c2;
+      border-color: #e67e00;
+      box-shadow: 0 0 0 2px rgba(245, 185, 34, 0.55);
+    }
+
+    .map-card strong {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--wood-dark);
+      margin-bottom: 2px;
+    }
+
+    .map-card span {
+      display: block;
+      font-size: 0.76rem;
+      color: #5c3f22;
+      line-height: 1.2;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
     }
 
     .guide-item {
@@ -467,6 +531,9 @@
       .guide-grid {
         grid-template-columns: 1fr;
       }
+      .map-selector {
+        grid-template-columns: 1fr;
+      }
       .modal-card {
         padding: 16px;
       }
@@ -506,6 +573,7 @@
 
       <div class="hud-controls">
         <button id="btnStartWave" class="btn btn-wave">▶ Iniciar oleada 1</button>
+        <button id="btnRain" class="btn btn-rain" title="Ralentiza a todas las plagas durante 5 s (recarga cada 60 s)">🌧️ Lluvia</button>
         <button id="btnSpeed" class="btn btn-speed" title="Alternar velocidad ×1 / ×2">⏩ ×1</button>
         <button id="btnPause" class="btn btn-pause" title="Pausar o reanudar">⏸ Pausa</button>
         <button id="btnSound" class="btn btn-sound" title="Activar o silenciar sonido">🔊</button>
@@ -539,6 +607,18 @@
               Frena y ralentiza cerca del camino. Los mapaches lo rompen.
             </div>
           </div>
+
+          <div class="map-selector" id="mapSelector">
+            <button type="button" class="map-card selected" data-map="mapa1">
+              <strong>🗺️ Mapa 1: Llanura en Zigzag</strong>
+              <span>Un camino largo en zigzag por el maizal.</span>
+            </button>
+            <button type="button" class="map-card" data-map="mapa2">
+              <strong>🗺️ Mapa 2: Doble Sendero</strong>
+              <span>Dos caminos que se unen justo antes del corral.</span>
+            </button>
+          </div>
+
           <div class="record-badge">🏆 Récord actual: Oleada <span id="startRecord">0</span> / 10</div>
           <br />
           <button id="btnPlay" class="btn btn-wave btn-big">¡Defender el corral!</button>
@@ -551,8 +631,10 @@
           <h2>🎉 ¡Corral a salvo!</h2>
           <p id="victorySummary">Has superado las 10 oleadas y protegido la granja.</p>
           <div class="record-badge">🏆 Récord guardado: Oleada <span id="victoryRecord">10</span> / 10</div>
-          <br />
-          <button id="btnPlayAgainWin" class="btn btn-wave btn-big">Jugar de nuevo</button>
+          <div class="modal-actions">
+            <button id="btnPlayAgainWin" class="btn btn-wave btn-big">Jugar de nuevo</button>
+            <button id="btnChangeMapWin" class="btn btn-secondary btn-big">🗺️ Cambiar mapa</button>
+          </div>
         </div>
       </section>
 
@@ -562,8 +644,10 @@
           <h2>🦊 ¡El corral fue invadido!</h2>
           <p id="defeatSummary">Los depredadores lograron llevarse todas las gallinas.</p>
           <div class="record-badge">🏆 Récord máximo: Oleada <span id="defeatRecord">0</span> / 10</div>
-          <br />
-          <button id="btnPlayAgainLose" class="btn btn-wave btn-big">Intentar de nuevo</button>
+          <div class="modal-actions">
+            <button id="btnPlayAgainLose" class="btn btn-wave btn-big">Intentar de nuevo</button>
+            <button id="btnChangeMapLose" class="btn btn-secondary btn-big">🗺️ Cambiar mapa</button>
+          </div>
         </div>
       </section>
     </main>
@@ -628,19 +712,40 @@
     const TOTAL_WAVES = 10;
     const STORAGE_KEY = 'defensa_gallinero_record_v1';
 
-    // Camino fijo en zigzag (lista ordenada de nodos [col, row])
-    const PATH_NODES = [
-      [-1, 1],
-      [2, 1],
-      [2, 6],
-      [5, 6],
-      [5, 1],
-      [8, 1],
-      [8, 6],
-      [11, 6],
-      [11, 3],
-      [13, 3]
-    ];
+    // Habilidad especial Lluvia
+    const RAIN_DURATION = 5;
+    const RAIN_COOLDOWN = 60;
+    const RAIN_SLOW_FACTOR = 0.5;
+
+    // Definición de los mapas disponibles (el segundo tiene dos caminos que se unen antes del corral)
+    const MAPS = {
+      mapa1: {
+        id: 'mapa1',
+        name: 'Llanura en Zigzag',
+        cornSkipRows: [1],
+        paths: [
+          [
+            [-1, 1], [2, 1], [2, 6], [5, 6], [5, 1],
+            [8, 1], [8, 6], [11, 6], [11, 3], [13, 3]
+          ]
+        ]
+      },
+      mapa2: {
+        id: 'mapa2',
+        name: 'Doble Sendero',
+        cornSkipRows: [1, 6],
+        paths: [
+          [
+            [-1, 1], [2, 1], [2, 2], [4, 2], [4, 1],
+            [7, 1], [7, 3], [9, 3], [13, 3]
+          ],
+          [
+            [-1, 6], [2, 6], [2, 5], [4, 5], [4, 6],
+            [9, 6], [9, 3], [13, 3]
+          ]
+        ]
+      }
+    };
 
     // Definiciones de las 3 defensas (se mejoran hasta 2 veces -> niveles 1, 2 y 3)
     const TOWER_DEFS = {
@@ -685,7 +790,7 @@
       }
     };
 
-    // Definiciones de los 3 enemigos
+    // Definiciones de los enemigos (incluyendo enemigo supremo de oleada 10 y sus 4 comadrejas ágiles)
     const ENEMY_DEFS = {
       comadreja: {
         id: 'comadreja',
@@ -695,7 +800,19 @@
         reward: 10,
         flying: false,
         breaksDefenses: false,
+        lifeCost: 1,
         radius: 13
+      },
+      comadreja_agil: {
+        id: 'comadreja_agil',
+        name: 'Comadreja Ágil',
+        baseHp: 18,
+        speed: 175,
+        reward: 12,
+        flying: false,
+        breaksDefenses: false,
+        lifeCost: 1,
+        radius: 11
       },
       mapache: {
         id: 'mapache',
@@ -708,6 +825,7 @@
         attackDamage: 24,
         attackCooldown: 0.95,
         attackRange: 88,
+        lifeCost: 1,
         radius: 17
       },
       gavilan: {
@@ -718,7 +836,20 @@
         reward: 16,
         flying: true,
         breaksDefenses: false,
+        lifeCost: 1,
         radius: 16
+      },
+      espantapajaros: {
+        id: 'espantapajaros',
+        name: 'Espantapájaros Troya',
+        baseHp: 920,
+        speed: 32,
+        reward: 120,
+        flying: false,
+        breaksDefenses: false,
+        isBoss: true,
+        lifeCost: 4,
+        radius: 26
       }
     };
 
@@ -736,7 +867,17 @@
       { groups: [{ type: 'gavilan', count: 8, interval: 1.1 }, { type: 'mapache', count: 8, interval: 1.1 }, { type: 'comadreja', count: 14, interval: 0.55 }], hpScale: 1.68, tip: 'Oleada 7: Mejora tus defensas para resistir el asedio.' },
       { groups: [{ type: 'mapache', count: 10, interval: 0.95 }, { type: 'comadreja', count: 18, interval: 0.48 }, { type: 'gavilan', count: 10, interval: 0.95 }], hpScale: 1.88, tip: 'Oleada 8: ¡Ataque combinado por tierra y aire!' },
       { groups: [{ type: 'gavilan', count: 12, interval: 0.85 }, { type: 'comadreja', count: 22, interval: 0.42 }, { type: 'mapache', count: 13, interval: 0.85 }], hpScale: 2.12, tip: 'Oleada 9: ¡Penúltima oleada! Refuerza el corral.' },
-      { groups: [{ type: 'mapache', count: 10, interval: 0.8 }, { type: 'gavilan', count: 16, interval: 0.75 }, { type: 'comadreja', count: 26, interval: 0.36 }, { type: 'mapache', count: 8, interval: 0.7 }], hpScale: 2.42, tip: 'Oleada 10: ¡Asalto final al gallinero!' }
+      {
+        groups: [
+          { type: 'mapache', count: 8, interval: 0.85 },
+          { type: 'gavilan', count: 14, interval: 0.8 },
+          { type: 'espantapajaros', count: 1, interval: 2.4 },
+          { type: 'comadreja', count: 22, interval: 0.4 },
+          { type: 'mapache', count: 8, interval: 0.75 }
+        ],
+        hpScale: 2.42,
+        tip: 'Oleada 10: ¡Asalto final! ¡Un Espantapájaros Troya gigante se acerca!'
+      }
     ];
 
     // =========================================================================
@@ -754,6 +895,7 @@
     const defeatRecord = document.getElementById('defeatRecord');
 
     const btnStartWave = document.getElementById('btnStartWave');
+    const btnRain = document.getElementById('btnRain');
     const btnSpeed = document.getElementById('btnSpeed');
     const btnPause = document.getElementById('btnPause');
     const btnSound = document.getElementById('btnSound');
@@ -770,7 +912,7 @@
 
     // Mapa calculado de casillas del camino y puntos de ruta en píxeles
     const pathSet = new Set();
-    const pathWaypoints = [];
+    const mapPaths = [];
     const pathPolygons = [];
     const decorDots = [];
     const cornPositions = [];
@@ -778,6 +920,7 @@
     // Estado completo de la partida
     const state = {
       screen: 'start', // 'start' | 'playing' | 'victory' | 'defeat'
+      selectedMap: 'mapa1',
       lives: MAX_LIVES,
       eggs: STARTING_EGGS,
       totalEggsEarned: 0,
@@ -785,6 +928,7 @@
       waveActive: false,
       spawnQueue: [],
       spawnTimer: 0,
+      spawnCounter: 0,
       speedMultiplier: 1,
       paused: false,
       soundEnabled: true,
@@ -793,6 +937,7 @@
       nextId: 1,
       towers: [],
       enemies: [],
+      pendingBossDrops: [],
       projectiles: [],
       shockwaves: [],
       particles: [],
@@ -800,6 +945,9 @@
       upgradeFlashes: [],
       clouds: [],
       coopHens: [],
+      rainTimer: 0,
+      rainCooldown: 0,
+      rainDrops: [],
       selectedBuildType: null,
       selectedTile: null,
       selectedTowerId: null,
@@ -943,6 +1091,53 @@
           osc.start(now + idx * 0.09);
           osc.stop(now + idx * 0.09 + 0.36);
         });
+      } else if (type === 'boss_break') {
+        [140, 105, 80].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          osc.frequency.exponentialRampToValueAtTime(48, now + idx * 0.06 + 0.2);
+          gain.gain.setValueAtTime(0.16, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.23);
+        });
+      } else if (type === 'rain') {
+        // Ruido suave de lluvia + gota cristalina
+        const bufSize = Math.floor(audioCtx.sampleRate * 0.55);
+        const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.35;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buf;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, now);
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+
+        const osc = audioCtx.createOscillator();
+        const dropGain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now + 0.04);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+        dropGain.gain.setValueAtTime(0.09, now + 0.04);
+        dropGain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.connect(dropGain);
+        dropGain.connect(audioCtx.destination);
+        osc.start(now + 0.04);
+        osc.stop(now + 0.24);
       } else if (type === 'defeat') {
         [330, 294, 247, 196].forEach((freq, idx) => {
           const osc = audioCtx.createOscillator();
@@ -987,16 +1182,30 @@
 
     function initMapGeometry() {
       pathSet.clear();
-      pathWaypoints.length = 0;
+      mapPaths.length = 0;
       pathPolygons.length = 0;
 
-      // Registrar puntos centrales del recorrido
-      for (let i = 0; i < PATH_NODES.length; i++) {
-        const [col, row] = PATH_NODES[i];
-        pathWaypoints.push(tileCenter(col, row));
+      const mapDef = MAPS[state.selectedMap] || MAPS.mapa1;
+      const seedNoise = (v) => Math.abs(Math.sin(v * 12.9898) * 43758.5453) % 1;
 
-        if (i < PATH_NODES.length - 1) {
-          const [nCol, nRow] = PATH_NODES[i + 1];
+      // Construir cada camino del mapa seleccionado y registrar sus casillas
+      mapDef.paths.forEach((nodes, pIdx) => {
+        const waypoints = nodes.map(([col, row]) => tileCenter(col, row));
+
+        // Calcular distancias restantes acumuladas para precisión de puntería
+        const remainingAfter = new Array(waypoints.length).fill(0);
+        for (let i = waypoints.length - 2; i >= 0; i--) {
+          const segLen = Math.hypot(
+            waypoints[i + 1].x - waypoints[i].x,
+            waypoints[i + 1].y - waypoints[i].y
+          );
+          remainingAfter[i] = remainingAfter[i + 1] + segLen;
+        }
+        mapPaths.push({ waypoints, remainingAfter });
+
+        for (let i = 0; i < nodes.length - 1; i++) {
+          const [col, row] = nodes[i];
+          const [nCol, nRow] = nodes[i + 1];
           const dc = Math.sign(nCol - col);
           const dr = Math.sign(nRow - row);
           let c = col;
@@ -1010,30 +1219,29 @@
             r += dr;
           }
         }
-      }
 
-      // Borde irregular determinista positivo a lo largo de la polilínea del camino
-      const seedNoise = (v) => Math.abs(Math.sin(v * 12.9898) * 43758.5453) % 1;
-      for (let i = 0; i < pathWaypoints.length - 1; i++) {
-        const a = pathWaypoints[i];
-        const b = pathWaypoints[i + 1];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const len = Math.hypot(dx, dy);
-        const steps = Math.max(4, Math.floor(len / 18));
-        for (let s = 0; s <= steps; s++) {
-          const t = s / steps;
-          const px = a.x + dx * t;
-          const py = a.y + dy * t;
-          const n = seedNoise(i * 31 + s * 7.3);
-          const r = 23 + n * 5.5;
-          pathPolygons.push({
-            x: px + Math.sin(s * 2.1 + i) * 2.2,
-            y: py + Math.cos(s * 1.7 + i) * 2.2,
-            r
-          });
+        // Borde irregular determinista positivo a lo largo de la polilínea de este camino
+        for (let i = 0; i < waypoints.length - 1; i++) {
+          const a = waypoints[i];
+          const b = waypoints[i + 1];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const len = Math.hypot(dx, dy);
+          const steps = Math.max(4, Math.floor(len / 18));
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const px = a.x + dx * t;
+            const py = a.y + dy * t;
+            const n = seedNoise((pIdx + 1) * 97 + i * 31 + s * 7.3);
+            const r = 23 + n * 5.5;
+            pathPolygons.push({
+              x: px + Math.sin(s * 2.1 + i + pIdx) * 2.2,
+              y: py + Math.cos(s * 1.7 + i + pIdx) * 2.2,
+              r
+            });
+          }
         }
-      }
+      });
 
       // Decoración fija de florecitas y briznas en casillas de hierba
       decorDots.length = 0;
@@ -1053,7 +1261,7 @@
         }
       }
 
-      // Hileras de plantas de maíz bordeando la llanura (arriba y abajo del mapa)
+      // Hileras de plantas de maíz bordeando la llanura (arriba, abajo y lateral izquierdo)
       cornPositions.length = 0;
       for (let x = 22; x < LOGICAL_WIDTH - 125; x += 26) {
         cornPositions.push({ x, y: 50, phase: x * 0.04, scale: 0.92 });
@@ -1064,9 +1272,10 @@
           cornPositions.push({ x: x + 13, y: LOGICAL_HEIGHT - 4, phase: x * 0.03 + 2.5, scale: 1.1 });
         }
       }
-      // Maíz adicional en el borde izquierdo (evitando la entrada del camino en fila 1)
-      for (let r = 2; r < GRID_ROWS; r++) {
-        cornPositions.push({ x: 16, y: GRID_Y + r * TILE_SIZE + 30, phase: r * 0.9, scale: 0.9 });
+      for (let r = 0; r < GRID_ROWS; r++) {
+        if (!mapDef.cornSkipRows.includes(r)) {
+          cornPositions.push({ x: 16, y: GRID_Y + r * TILE_SIZE + 30, phase: r * 0.9, scale: 0.9 });
+        }
       }
     }
 
@@ -1111,6 +1320,7 @@
     // 6. REINICIO Y CONTROL DE PARTIDA
     // =========================================================================
     function resetGame() {
+      initMapGeometry();
       state.lives = MAX_LIVES;
       state.eggs = STARTING_EGGS;
       state.totalEggsEarned = 0;
@@ -1118,14 +1328,19 @@
       state.waveActive = false;
       state.spawnQueue = [];
       state.spawnTimer = 0;
+      state.spawnCounter = 0;
       state.paused = false;
       state.towers = [];
       state.enemies = [];
+      state.pendingBossDrops = [];
       state.projectiles = [];
       state.shockwaves = [];
       state.particles = [];
       state.floatingTexts = [];
       state.upgradeFlashes = [];
+      state.rainTimer = 0;
+      state.rainCooldown = 0;
+      state.rainDrops = [];
       state.selectedBuildType = null;
       state.selectedTile = null;
       state.selectedTowerId = null;
@@ -1138,6 +1353,36 @@
       updateHUD();
       updateBuildPanel();
       updateInspector();
+    }
+
+    function selectMap(mapId) {
+      if (!MAPS[mapId]) return;
+      state.selectedMap = mapId;
+      document.querySelectorAll('.map-card').forEach(card => {
+        card.classList.toggle('selected', card.dataset.map === mapId);
+      });
+      initMapGeometry();
+    }
+
+    function activateRain() {
+      if (state.screen !== 'playing' || state.paused || state.rainCooldown > 0) return;
+      initAudio();
+
+      state.rainTimer = RAIN_DURATION;
+      state.rainCooldown = RAIN_COOLDOWN;
+      state.rainDrops = [];
+      for (let i = 0; i < 95; i++) {
+        state.rainDrops.push({
+          x: Math.random() * LOGICAL_WIDTH,
+          y: Math.random() * LOGICAL_HEIGHT,
+          len: 12 + Math.random() * 10,
+          speed: 520 + Math.random() * 200
+        });
+      }
+
+      playSound('rain');
+      showBanner('🌧️ ¡Lluvia activada! Todas las plagas se ralentizan durante 5 segundos.', 3.0);
+      updateHUD();
     }
 
     function showBanner(text, duration = 3.6) {
@@ -1170,23 +1415,31 @@
       updateHUD();
     }
 
-    function spawnEnemy(type, hpScale) {
+    function spawnEnemy(type, hpScale, customOpts = null) {
       const def = ENEMY_DEFS[type];
-      const startPos = pathWaypoints[0];
+      const pathIndex = customOpts && Number.isInteger(customOpts.pathIndex)
+        ? customOpts.pathIndex
+        : (state.spawnCounter++ % mapPaths.length);
+      const route = mapPaths[pathIndex] || mapPaths[0];
+      const startPos = customOpts ? { x: customOpts.x, y: customOpts.y } : route.waypoints[0];
       const maxHp = Math.round(def.baseHp * hpScale);
 
       state.enemies.push({
         id: state.nextId++,
         type,
+        pathIndex,
         x: startPos.x,
         y: startPos.y,
-        waypointIndex: 1,
+        waypointIndex: customOpts ? customOpts.waypointIndex : 1,
         hp: maxHp,
         maxHp,
+        hpScale,
         speed: def.speed,
         reward: def.reward,
         flying: def.flying,
         breaksDefenses: def.breaksDefenses,
+        isBoss: Boolean(def.isBoss),
+        lifeCost: def.lifeCost || 1,
         radius: def.radius,
         animTime: Math.random() * 6,
         facing: 1,
@@ -1198,6 +1451,13 @@
         attackTargetId: null,
         clawSwing: 0
       });
+    }
+
+    function getRemainingDistance(enemy) {
+      const route = mapPaths[enemy.pathIndex] || mapPaths[0];
+      const target = route.waypoints[enemy.waypointIndex];
+      if (!target) return 0;
+      return Math.hypot(target.x - enemy.x, target.y - enemy.y) + (route.remainingAfter[enemy.waypointIndex] || 0);
     }
 
     // =========================================================================
@@ -1410,8 +1670,17 @@
         state.totalEggsEarned += enemy.reward;
 
         // Partículas y número flotante con huevos de oro ganados
-        const burstColor = enemy.type === 'gavilan' ? '#d4a373' : enemy.type === 'mapache' ? '#a0a6ad' : '#d67e43';
-        spawnParticles(enemy.x, enemy.y, burstColor, 14, 90);
+        const burstColor = enemy.type === 'espantapajaros'
+          ? '#e8c456'
+          : enemy.type === 'gavilan'
+            ? '#d4a373'
+            : enemy.type === 'mapache'
+              ? '#a0a6ad'
+              : '#d67e43';
+        spawnParticles(enemy.x, enemy.y, burstColor, enemy.isBoss ? 24 : 14, enemy.isBoss ? 120 : 90);
+        if (enemy.isBoss) {
+          spawnParticles(enemy.x, enemy.y, '#8b5a2b', 18, 105);
+        }
         spawnParticles(enemy.x, enemy.y, '#ffd54f', 6, 65);
         state.floatingTexts.push({
           x: enemy.x,
@@ -1421,10 +1690,38 @@
           duration: 1.1
         });
 
-        playSound('enemy_defeat');
+        // Al romperse el Espantapájaros Troya caen 4 comadrejas ágiles ocultas dentro
+        if (enemy.type === 'espantapajaros') {
+          const offsets = [
+            [-14, -10], [12, -10], [-10, 12], [14, 10]
+          ];
+          for (const [ox, oy] of offsets) {
+            state.pendingBossDrops.push({
+              type: 'comadreja_agil',
+              hpScale: enemy.hpScale || 1,
+              pathIndex: enemy.pathIndex,
+              waypointIndex: enemy.waypointIndex,
+              x: enemy.x + ox,
+              y: enemy.y + oy
+            });
+          }
+          playSound('boss_break');
+          showBanner('💥 ¡El Espantapájaros Troya se rompió! ¡Salen 4 comadrejas ágiles!', 3.2);
+        } else {
+          playSound('enemy_defeat');
+        }
+
         updateHUD();
         updateBuildPanel();
         updateInspector();
+      }
+    }
+
+    function flushPendingBossDrops() {
+      if (state.pendingBossDrops.length === 0) return;
+      const drops = state.pendingBossDrops.splice(0, state.pendingBossDrops.length);
+      for (const drop of drops) {
+        spawnEnemy(drop.type, drop.hpScale, drop);
       }
     }
 
@@ -1494,6 +1791,12 @@
           if (enemy.slowTimer <= 0) enemy.slowFactor = 1;
         }
 
+        // Habilidad Lluvia: ralentiza a todas las plagas (terrestres y voladoras)
+        if (state.rainTimer > 0) {
+          enemy.slowFactor = Math.min(enemy.slowFactor, RAIN_SLOW_FACTOR);
+          enemy.slowTimer = Math.max(enemy.slowTimer, 0.12);
+        }
+
         // Comprobar efecto de Muros de Alambre en enemigos terrestres
         if (!enemy.flying) {
           for (const tower of state.towers) {
@@ -1534,8 +1837,9 @@
           continue;
         }
 
-        // Avanzar hacia el siguiente punto del camino en zigzag
-        const target = pathWaypoints[enemy.waypointIndex];
+        // Avanzar hacia el siguiente punto del camino asignado
+        const route = mapPaths[enemy.pathIndex] || mapPaths[0];
+        const target = route.waypoints[enemy.waypointIndex];
         if (!target) continue;
 
         const dx = target.x - enemy.x;
@@ -1553,10 +1857,10 @@
           enemy.waypointIndex += 1;
 
           // ¿Llegó al gallinero?
-          if (enemy.waypointIndex >= pathWaypoints.length) {
+          if (enemy.waypointIndex >= route.waypoints.length) {
             enemy.hp = 0;
             enemy.reachedCoop = true;
-            state.lives = Math.max(0, state.lives - 1);
+            state.lives = Math.max(0, state.lives - (enemy.lifeCost || 1));
             state.lifeFlashTimer = 0.45;
             spawnParticles(886, 282, '#ffffff', 12, 80);
             playSound('lose_life');
@@ -1568,8 +1872,9 @@
         }
       }
 
-      // Limpiar enemigos muertos o que llegaron al corral
+      // Limpiar enemigos muertos o que llegaron al corral y liberar brotes de jefe
       state.enemies = state.enemies.filter(e => e.hp > 0 && !e.reachedCoop);
+      flushPendingBossDrops();
     }
 
     function updateTowers(dt) {
@@ -1584,9 +1889,9 @@
         tower.cooldownTimer -= dt;
         if (tower.cooldownTimer > 0) continue;
 
-        // Elegir el enemigo válido más adelantado dentro del alcance
+        // Elegir el enemigo válido más cercano al gallinero dentro del alcance
         let bestEnemy = null;
-        let bestProgress = -1;
+        let bestRemaining = Infinity;
         for (const enemy of state.enemies) {
           if (enemy.hp <= 0) continue;
           if (enemy.flying && !def.targetsAir) continue;
@@ -1594,13 +1899,9 @@
 
           const dist = Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
           if (dist <= stats.range) {
-            const progress = enemy.waypointIndex * 1000 - (
-              pathWaypoints[enemy.waypointIndex]
-                ? Math.hypot(pathWaypoints[enemy.waypointIndex].x - enemy.x, pathWaypoints[enemy.waypointIndex].y - enemy.y)
-                : 0
-            );
-            if (progress > bestProgress) {
-              bestProgress = progress;
+            const rem = getRemainingDistance(enemy);
+            if (rem < bestRemaining) {
+              bestRemaining = rem;
               bestEnemy = enemy;
             }
           }
@@ -1677,6 +1978,7 @@
       }
       state.projectiles = remaining;
       state.enemies = state.enemies.filter(e => e.hp > 0 && !e.reachedCoop);
+      flushPendingBossDrops();
     }
 
     function updateEffects(dt, ambientDt) {
@@ -1695,6 +1997,21 @@
 
       if (state.lifeFlashTimer > 0) {
         state.lifeFlashTimer = Math.max(0, state.lifeFlashTimer - ambientDt);
+      }
+
+      // Animación de gotas de lluvia
+      if (state.rainTimer > 0) {
+        for (const drop of state.rainDrops) {
+          drop.x -= drop.speed * 0.22 * ambientDt;
+          drop.y += drop.speed * ambientDt;
+          if (drop.y > LOGICAL_HEIGHT + 15) {
+            drop.y = -15;
+            drop.x = Math.random() * (LOGICAL_WIDTH + 120);
+          }
+          if (drop.x < -20) {
+            drop.x += LOGICAL_WIDTH + 120;
+          }
+        }
       }
 
       if (state.bannerTimer > 0) {
@@ -1771,6 +2088,13 @@
       const simDt = simActive ? rawDt * state.speedMultiplier : 0;
 
       if (simDt > 0) {
+        if (state.rainTimer > 0) {
+          state.rainTimer = Math.max(0, state.rainTimer - simDt);
+        }
+        if (state.rainCooldown > 0) {
+          state.rainCooldown = Math.max(0, state.rainCooldown - simDt);
+        }
+        updateRainButton();
         updateSpawner(simDt);
         updateEnemies(simDt);
         updateTowers(simDt);
@@ -1967,15 +2291,17 @@
         }
       }
 
-      // Flecha suave de entrada en el extremo izquierdo
-      const entry = tileCenter(0, 1);
+      // Flechas suaves de entrada en cada extremo izquierdo del mapa
       ctx.fillStyle = 'rgba(255, 245, 200, 0.72)';
-      ctx.beginPath();
-      ctx.moveTo(entry.x - 42, entry.y - 8);
-      ctx.lineTo(entry.x - 26, entry.y);
-      ctx.lineTo(entry.x - 42, entry.y + 8);
-      ctx.closePath();
-      ctx.fill();
+      for (const route of mapPaths) {
+        const entry = route.waypoints[1] || route.waypoints[0];
+        ctx.beginPath();
+        ctx.moveTo(entry.x - 42, entry.y - 8);
+        ctx.lineTo(entry.x - 26, entry.y);
+        ctx.lineTo(entry.x - 42, entry.y + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       ctx.restore();
     }
@@ -2444,8 +2770,24 @@
       ctx.save();
       ctx.scale(enemy.facing, 1);
 
-      if (enemy.type === 'comadreja') {
-        const legSwing = Math.sin(enemy.animTime * 16) * 4.5;
+      if (enemy.type === 'comadreja' || enemy.type === 'comadreja_agil') {
+        const isAgile = enemy.type === 'comadreja_agil';
+        const legSwing = Math.sin(enemy.animTime * (isAgile ? 22 : 16)) * 4.5;
+        ctx.save();
+        if (isAgile) ctx.scale(0.88, 0.88);
+
+        // Estelas de velocidad para las comadrejas ágiles del espantapájaros
+        if (isAgile) {
+          ctx.strokeStyle = 'rgba(255, 245, 190, 0.7)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-18, -3);
+          ctx.lineTo(-27, -3);
+          ctx.moveTo(-16, 4);
+          ctx.lineTo(-25, 4);
+          ctx.stroke();
+        }
+
         // Patas animadas
         ctx.strokeStyle = '#5c2d12';
         ctx.lineWidth = 2.6;
@@ -2458,7 +2800,7 @@
         ctx.stroke();
 
         // Cola peluda
-        ctx.fillStyle = '#a85124';
+        ctx.fillStyle = isAgile ? '#c96528' : '#a85124';
         ctx.strokeStyle = '#471e09';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -2467,7 +2809,7 @@
         ctx.stroke();
 
         // Cuerpo alargado
-        ctx.fillStyle = '#c8642d';
+        ctx.fillStyle = isAgile ? '#e37734' : '#c8642d';
         ctx.beginPath();
         ctx.ellipse(0, 2, 11, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -2480,7 +2822,7 @@
         ctx.fill();
 
         // Cabeza y orejas
-        ctx.fillStyle = '#c8642d';
+        ctx.fillStyle = isAgile ? '#e37734' : '#c8642d';
         ctx.beginPath();
         ctx.arc(9, -2, 6, 0, Math.PI * 2);
         ctx.fill();
@@ -2491,12 +2833,127 @@
         ctx.fill();
         ctx.stroke();
 
+        // Pañuelo rojo distintivo en las ágiles
+        if (isAgile) {
+          ctx.fillStyle = '#e53935';
+          ctx.fillRect(4, -6, 9, 2.6);
+        }
+
         // Ojo pícaro y nariz
         ctx.fillStyle = '#1b1109';
         ctx.beginPath();
         ctx.arc(11, -3, 1.5, 0, Math.PI * 2);
         ctx.arc(15, -1, 1.6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      } else if (enemy.type === 'espantapajaros') {
+        // Espantapájaros mecánico "Caballo de Troya" gigante relleno de paja y madera pesada
+        const lumber = Math.sin(enemy.animTime * 4.5);
+        const stepL = lumber * 4;
+        const stepR = -lumber * 4;
+        ctx.rotate(lumber * 0.08);
+
+        // Botas / pilotes pesados de madera
+        ctx.fillStyle = '#5e3819';
+        ctx.strokeStyle = '#361d09';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-12, 11 + Math.max(0, stepL), 8, 12, 2);
+        ctx.roundRect(4, 11 + Math.max(0, stepR), 8, 12, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Paja sobresaliendo por debajo y por los costados
+        ctx.strokeStyle = '#f2cf66';
+        ctx.lineWidth = 2.4;
+        for (let sx = -14; sx <= 14; sx += 7) {
+          ctx.beginPath();
+          ctx.moveTo(sx, 10);
+          ctx.lineTo(sx - 2, 17);
+          ctx.stroke();
+        }
+
+        // Brazos rígidos de travesaño con haces de paja
+        ctx.fillStyle = '#8b5a2b';
+        ctx.strokeStyle = '#3b210b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-25, -10, 50, 7, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f2cf66';
+        ctx.beginPath();
+        ctx.ellipse(-25, -6, 5, 6, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(25, -6, 5, 6, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cuerpo barril de tablas de madera pesada y saco de paja
+        ctx.fillStyle = '#9e6734';
+        ctx.strokeStyle = '#3b210b';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-16, -15, 32, 28, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tablones y remaches metálicos
+        ctx.strokeStyle = '#5e3819';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-5, -14);
+        ctx.lineTo(-5, 12);
+        ctx.moveTo(6, -14);
+        ctx.lineTo(6, 12);
+        ctx.stroke();
+
+        // Rendija en el pecho por donde asoman los ojos de las comadrejas ocultas
+        ctx.fillStyle = '#1f1207';
+        ctx.fillRect(-10, -4, 20, 7);
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(-4, -0.5, 1.7, 0, Math.PI * 2);
+        ctx.arc(4, -0.5, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cabeza de saco de paja y sombrero picudo
+        ctx.fillStyle = '#e5be63';
+        ctx.strokeStyle = '#5c3c13';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -22, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ojos cosidos en cruz y sonrisa de espantapájaros
+        ctx.strokeStyle = '#3b210b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-5, -24);
+        ctx.lineTo(-2, -21);
+        ctx.moveTo(-2, -24);
+        ctx.lineTo(-5, -21);
+        ctx.moveTo(2, -24);
+        ctx.lineTo(5, -21);
+        ctx.moveTo(5, -24);
+        ctx.lineTo(2, -21);
+        ctx.stroke();
+
+        // Sombrero de espantapájaros
+        ctx.fillStyle = '#7b481d';
+        ctx.strokeStyle = '#3b210b';
+        ctx.beginPath();
+        ctx.ellipse(0, -29, 15, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-8, -30);
+        ctx.lineTo(0, -42);
+        ctx.lineTo(8, -30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       } else if (enemy.type === 'mapache') {
         const legSwing = enemy.clawSwing > 0 ? 0 : Math.sin(enemy.animTime * 10) * 4;
         // Patas animadas
@@ -2637,14 +3094,16 @@
 
       ctx.restore();
 
-      // Barra de vida sobre cada enemigo
-      const bw = 30;
+      // Barra de vida sobre cada enemigo (más ancha para el jefe Espantapájaros)
+      const bw = enemy.isBoss ? 48 : 30;
       const ratio = Math.max(0, enemy.hp / enemy.maxHp);
-      const barY = -enemy.radius - 11;
-      ctx.fillStyle = 'rgba(20, 15, 8, 0.82)';
-      ctx.fillRect(-bw / 2 - 1, barY - 1, bw + 2, 6);
-      ctx.fillStyle = ratio > 0.55 ? '#66d149' : ratio > 0.28 ? '#ffc107' : '#f44336';
-      ctx.fillRect(-bw / 2, barY, bw * ratio, 4);
+      const barY = enemy.isBoss ? -enemy.radius - 22 : -enemy.radius - 11;
+      ctx.fillStyle = 'rgba(20, 15, 8, 0.85)';
+      ctx.fillRect(-bw / 2 - 1, barY - 1, bw + 2, enemy.isBoss ? 8 : 6);
+      ctx.fillStyle = enemy.isBoss
+        ? '#ff9800'
+        : ratio > 0.55 ? '#66d149' : ratio > 0.28 ? '#ffc107' : '#f44336';
+      ctx.fillRect(-bw / 2, barY, bw * ratio, enemy.isBoss ? 6 : 4);
 
       ctx.restore();
     }
@@ -2858,6 +3317,22 @@
       drawCornRows();
       drawProjectilesAndEffects();
 
+      // Efecto visual de la habilidad especial Lluvia
+      if (state.rainTimer > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(30, 88, 150, 0.18)';
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        ctx.strokeStyle = 'rgba(185, 232, 255, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (const drop of state.rainDrops) {
+          ctx.moveTo(drop.x, drop.y);
+          ctx.lineTo(drop.x - drop.len * 0.22, drop.y + drop.len);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Destello rojo al perder una gallina
       if (state.lifeFlashTimer > 0) {
         ctx.fillStyle = `rgba(220, 38, 38, ${state.lifeFlashTimer * 0.45})`;
@@ -2896,6 +3371,28 @@
     // =========================================================================
     // 10. ACTUALIZACIÓN DE INTERFAZ (HUD, PANEL DE CONSTRUCCIÓN E INSPECTOR)
     // =========================================================================
+    function updateRainButton() {
+      if (state.screen !== 'playing') {
+        btnRain.disabled = true;
+        btnRain.classList.remove('active');
+        btnRain.textContent = '🌧️ Lluvia';
+        return;
+      }
+      if (state.rainTimer > 0) {
+        btnRain.disabled = true;
+        btnRain.classList.add('active');
+        btnRain.textContent = `🌧️ ${Math.ceil(state.rainTimer)}s`;
+      } else if (state.rainCooldown > 0) {
+        btnRain.disabled = true;
+        btnRain.classList.remove('active');
+        btnRain.textContent = `🌧️ ${Math.ceil(state.rainCooldown)}s`;
+      } else {
+        btnRain.disabled = false;
+        btnRain.classList.remove('active');
+        btnRain.textContent = '🌧️ Lluvia';
+      }
+    }
+
     function updateHUD() {
       hudLives.textContent = `${state.lives} / ${MAX_LIVES}`;
       hudEggs.textContent = String(state.eggs);
@@ -2913,6 +3410,7 @@
         btnStartWave.disabled = false;
         btnStartWave.textContent = `▶ Iniciar oleada ${state.wave + 1}`;
       }
+      updateRainButton();
     }
 
     function updateBuildPanel() {
@@ -3046,6 +3544,28 @@
     });
 
     btnStartWave.addEventListener('click', startWave);
+    btnRain.addEventListener('click', activateRain);
+
+    document.querySelectorAll('.map-card').forEach(card => {
+      card.addEventListener('click', () => {
+        initAudio();
+        selectMap(card.dataset.map);
+      });
+    });
+
+    document.getElementById('btnChangeMapWin').addEventListener('click', () => {
+      screenVictory.classList.add('hidden');
+      screenStart.classList.remove('hidden');
+      state.screen = 'start';
+      resetGame();
+    });
+
+    document.getElementById('btnChangeMapLose').addEventListener('click', () => {
+      screenDefeat.classList.add('hidden');
+      screenStart.classList.remove('hidden');
+      state.screen = 'start';
+      resetGame();
+    });
 
     btnSpeed.addEventListener('click', () => {
       initAudio();
