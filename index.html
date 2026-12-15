@@ -1,0 +1,3145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Defensa del Gallinero</title>
+  <style>
+    :root {
+      --bg-dark: #253b1f;
+      --panel-bg: #fdf5e2;
+      --panel-border: #8b5a2b;
+      --wood-dark: #5c3718;
+      --wood-mid: #8b5a2b;
+      --wood-light: #c88d4f;
+      --gold: #f5b922;
+      --gold-dark: #c9860a;
+      --green-btn: #4ca635;
+      --green-btn-dark: #347a22;
+      --red-btn: #d9483b;
+      --red-btn-dark: #9f2d23;
+      --blue-btn: #3a8fd4;
+      --blue-btn-dark: #256499;
+      --text-main: #3b2410;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 10px;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #4d7c38 0%, #243d1c 100%);
+      font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 1000px;
+      background: var(--panel-bg);
+      border: 4px solid var(--wood-dark);
+      border-radius: 18px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.7);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Barra superior siempre visible con contadores y controles */
+    .hud-bar {
+      background: linear-gradient(180deg, #a86c36 0%, #7d4c21 100%);
+      border-bottom: 4px solid var(--wood-dark);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: #fff9ec;
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(45, 24, 9, 0.65);
+      border: 2px solid #c88d4f;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+
+    .stat-pill .label {
+      font-weight: 600;
+      color: #f4dcb8;
+      font-size: 0.82rem;
+    }
+
+    .hud-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn {
+      border: 2px solid rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
+      padding: 7px 13px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+
+    .btn-wave {
+      background: linear-gradient(180deg, #5cc43f 0%, var(--green-btn-dark) 100%);
+    }
+
+    .btn-speed {
+      background: linear-gradient(180deg, #f6aa26 0%, #c97208 100%);
+    }
+
+    .btn-speed.active {
+      background: linear-gradient(180deg, #ff6c37 0%, #b8330c 100%);
+      box-shadow: 0 0 0 2px #ffe07d, 0 3px 0 rgba(0, 0, 0, 0.32);
+    }
+
+    .btn-pause {
+      background: linear-gradient(180deg, #4ba3e3 0%, var(--blue-btn-dark) 100%);
+    }
+
+    .btn-pause.active {
+      background: linear-gradient(180deg, #e75c4f 0%, var(--red-btn-dark) 100%);
+    }
+
+    .btn-sound {
+      background: linear-gradient(180deg, #8e6c4e 0%, #5a412c 100%);
+      padding: 7px 10px;
+    }
+
+    /* Contenedor adaptable del Canvas y pantallas superpuestas */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      background: #6ab547;
+      line-height: 0;
+    }
+
+    canvas#gameCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      touch-action: manipulation;
+      cursor: crosshair;
+    }
+
+    .wave-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(59, 36, 16, 0.88);
+      color: #ffe8a3;
+      border: 2px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      line-height: 1.2;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      text-align: center;
+      max-width: 90%;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .wave-banner.visible {
+      opacity: 1;
+    }
+
+    /* Barra inferior: panel de construcción + inspector de defensa seleccionada */
+    .bottom-panel {
+      background: linear-gradient(180deg, #f9eccf 0%, #ebd4a7 100%);
+      border-top: 4px solid var(--wood-dark);
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .build-panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1 1 520px;
+    }
+
+    .tower-card {
+      flex: 1 1 155px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: #fff9eb;
+      border: 3px solid var(--wood-mid);
+      border-radius: 12px;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      text-align: left;
+      font-family: inherit;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 #c59c64;
+    }
+
+    .tower-card:hover:not(.cant-afford) {
+      transform: translateY(-1px);
+      border-color: #d97f17;
+    }
+
+    .tower-card.selected {
+      background: #fff1c2;
+      border-color: #e67e00;
+      box-shadow: 0 0 0 3px rgba(245, 185, 34, 0.55), 0 3px 0 #b86a14;
+    }
+
+    .tower-card.cant-afford {
+      background: #d8d5ce;
+      border-color: #8c8a84;
+      color: #66645e;
+      filter: grayscale(0.95);
+      opacity: 0.72;
+      box-shadow: 0 2px 0 #9c9a94;
+    }
+
+    .tower-icon {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #95d36b 0%, #68aa40 100%);
+      border: 2px solid #48782b;
+    }
+
+    .tower-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .tower-name {
+      font-weight: 900;
+      font-size: 0.92rem;
+      line-height: 1.15;
+    }
+
+    .tower-desc {
+      font-size: 0.74rem;
+      color: #684c2f;
+      line-height: 1.15;
+    }
+
+    .tower-price {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 900;
+      font-size: 0.86rem;
+      color: #a16200;
+      margin-top: 1px;
+    }
+
+    .tower-card.cant-afford .tower-price {
+      color: #5d5b56;
+    }
+
+    /* Panel inspector de defensa seleccionada o casilla vacía */
+    .inspector-panel {
+      flex: 1 1 280px;
+      background: #fff6df;
+      border: 3px solid var(--wood-mid);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 66px;
+    }
+
+    .inspector-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 0.82rem;
+      line-height: 1.25;
+    }
+
+    .inspector-title {
+      font-weight: 900;
+      font-size: 0.94rem;
+      color: var(--wood-dark);
+    }
+
+    .inspector-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .btn-upgrade {
+      background: linear-gradient(180deg, #f5b922 0%, #c97f05 100%);
+      color: #3b2000;
+      font-size: 0.82rem;
+      padding: 6px 10px;
+    }
+
+    .btn-sell {
+      background: linear-gradient(180deg, #e45d4d 0%, var(--red-btn-dark) 100%);
+      font-size: 0.82rem;
+      padding: 6px 10px;
+    }
+
+    /* Pantallas de inicio, victoria y derrota */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(25, 38, 17, 0.72);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      line-height: 1.4;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      background: linear-gradient(180deg, #fff9ea 0%, #f5e2ba 100%);
+      border: 5px solid var(--wood-dark);
+      border-radius: 20px;
+      padding: 22px 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .modal-card h1,
+    .modal-card h2 {
+      margin: 0 0 8px;
+      color: var(--wood-dark);
+      font-size: 1.75rem;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .modal-card p {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      color: #4f3218;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0 16px;
+      text-align: left;
+    }
+
+    .guide-item {
+      background: rgba(255, 255, 255, 0.75);
+      border: 2px solid #c88d4f;
+      border-radius: 10px;
+      padding: 7px 9px;
+      font-size: 0.78rem;
+      line-height: 1.25;
+    }
+
+    .guide-item strong {
+      display: block;
+      color: var(--wood-dark);
+      margin-bottom: 2px;
+    }
+
+    .record-badge {
+      display: inline-block;
+      background: #fff0be;
+      border: 2px solid var(--gold-dark);
+      color: #7c4d00;
+      font-weight: 900;
+      border-radius: 999px;
+      padding: 4px 14px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
+
+    .btn-big {
+      font-size: 1.1rem;
+      padding: 11px 28px;
+      border-radius: 14px;
+    }
+
+    /* Icono CSS pequeño de huevo de oro */
+    .egg-dot {
+      display: inline-block;
+      width: 12px;
+      height: 15px;
+      background: radial-gradient(circle at 35% 30%, #fff7b8 0%, #f7be22 55%, #b87404 100%);
+      border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
+      border: 1.5px solid #754600;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 700px) {
+      body {
+        padding: 4px;
+      }
+      .hud-bar {
+        padding: 6px 8px;
+      }
+      .stat-pill {
+        padding: 3px 8px;
+        font-size: 0.82rem;
+      }
+      .btn {
+        padding: 6px 10px;
+        font-size: 0.82rem;
+      }
+      .bottom-panel {
+        padding: 8px;
+      }
+      .tower-card {
+        flex: 1 1 30%;
+        padding: 5px 6px;
+        gap: 6px;
+      }
+      .tower-icon {
+        width: 34px;
+        height: 34px;
+      }
+      .tower-desc {
+        display: none;
+      }
+      .guide-grid {
+        grid-template-columns: 1fr;
+      }
+      .modal-card {
+        padding: 16px;
+      }
+      .modal-card h1,
+      .modal-card h2 {
+        font-size: 1.35rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Barra de estado siempre visible -->
+    <header class="hud-bar">
+      <div class="hud-stats">
+        <div class="stat-pill" title="Gallinas restantes en el corral">
+          <span>🐔</span>
+          <span class="label">Vidas:</span>
+          <span id="hudLives">20 / 20</span>
+        </div>
+        <div class="stat-pill" title="Huevos de oro disponibles">
+          <span class="egg-dot"></span>
+          <span class="label">Huevos:</span>
+          <span id="hudEggs">120</span>
+        </div>
+        <div class="stat-pill" title="Oleada actual">
+          <span>🌊</span>
+          <span class="label">Oleada:</span>
+          <span id="hudWave">0 / 10</span>
+        </div>
+        <div class="stat-pill" title="Oleada máxima alcanzada">
+          <span>🏆</span>
+          <span class="label">Récord:</span>
+          <span id="hudRecord">0</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btnStartWave" class="btn btn-wave">▶ Iniciar oleada 1</button>
+        <button id="btnSpeed" class="btn btn-speed" title="Alternar velocidad ×1 / ×2">⏩ ×1</button>
+        <button id="btnPause" class="btn btn-pause" title="Pausar o reanudar">⏸ Pausa</button>
+        <button id="btnSound" class="btn btn-sound" title="Activar o silenciar sonido">🔊</button>
+      </div>
+    </header>
+
+    <!-- Lienzo principal del juego y pantallas superpuestas -->
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="980" height="620"></canvas>
+      <div id="waveBanner" class="wave-banner"></div>
+
+      <!-- Pantalla de Inicio -->
+      <section id="screenStart" class="overlay">
+        <div class="modal-card">
+          <h1>🐓 Defensa del Gallinero</h1>
+          <p>
+            En lo profundo de la llanura central, comadrejas, mapaches y gavilanes acechan tu corral.
+            Construye defensas con <strong>huevos de oro</strong> y protege a tus <strong>20 gallinas</strong> durante 10 oleadas.
+          </p>
+          <div class="guide-grid">
+            <div class="guide-item">
+              <strong>🐓 Gallo (40)</strong>
+              Picotazo rápido a tierra y aire. Ideal contra gavilanes.
+            </div>
+            <div class="guide-item">
+              <strong>🐕 Perro Guardián (75)</strong>
+              Ladrido en área que golpea varios enemigos terrestres.
+            </div>
+            <div class="guide-item">
+              <strong>🪵 Muro de Alambre (30)</strong>
+              Frena y ralentiza cerca del camino. Los mapaches lo rompen.
+            </div>
+          </div>
+          <div class="record-badge">🏆 Récord actual: Oleada <span id="startRecord">0</span> / 10</div>
+          <br />
+          <button id="btnPlay" class="btn btn-wave btn-big">¡Defender el corral!</button>
+        </div>
+      </section>
+
+      <!-- Pantalla de Victoria -->
+      <section id="screenVictory" class="overlay hidden">
+        <div class="modal-card">
+          <h2>🎉 ¡Corral a salvo!</h2>
+          <p id="victorySummary">Has superado las 10 oleadas y protegido la granja.</p>
+          <div class="record-badge">🏆 Récord guardado: Oleada <span id="victoryRecord">10</span> / 10</div>
+          <br />
+          <button id="btnPlayAgainWin" class="btn btn-wave btn-big">Jugar de nuevo</button>
+        </div>
+      </section>
+
+      <!-- Pantalla de Derrota -->
+      <section id="screenDefeat" class="overlay hidden">
+        <div class="modal-card">
+          <h2>🦊 ¡El corral fue invadido!</h2>
+          <p id="defeatSummary">Los depredadores lograron llevarse todas las gallinas.</p>
+          <div class="record-badge">🏆 Récord máximo: Oleada <span id="defeatRecord">0</span> / 10</div>
+          <br />
+          <button id="btnPlayAgainLose" class="btn btn-wave btn-big">Intentar de nuevo</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Panel de construcción e inspector de defensas -->
+    <footer class="bottom-panel">
+      <div class="build-panel" id="buildPanel">
+        <button class="tower-card" data-tower="gallo" id="cardGallo">
+          <canvas class="tower-icon" id="iconGallo" width="44" height="44"></canvas>
+          <div class="tower-meta">
+            <span class="tower-name">Gallo</span>
+            <span class="tower-desc">Picotazo rápido (tierra/aire)</span>
+            <span class="tower-price"><span class="egg-dot"></span> 40</span>
+          </div>
+        </button>
+
+        <button class="tower-card" data-tower="perro" id="cardPerro">
+          <canvas class="tower-icon" id="iconPerro" width="44" height="44"></canvas>
+          <div class="tower-meta">
+            <span class="tower-name">Perro Guardián</span>
+            <span class="tower-desc">Daño en área (tierra)</span>
+            <span class="tower-price"><span class="egg-dot"></span> 75</span>
+          </div>
+        </button>
+
+        <button class="tower-card" data-tower="muro" id="cardMuro">
+          <canvas class="tower-icon" id="iconMuro" width="44" height="44"></canvas>
+          <div class="tower-meta">
+            <span class="tower-name">Muro de Alambre</span>
+            <span class="tower-desc">Bloquea y ralentiza</span>
+            <span class="tower-price"><span class="egg-dot"></span> 30</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="inspector-panel" id="inspectorPanel">
+        <div class="inspector-info" id="inspectorInfo">
+          <span class="inspector-title">Consejo táctico</span>
+          <span>Elige una defensa o toca una casilla de hierba para construir o inspeccionar.</span>
+        </div>
+        <div class="inspector-actions" id="inspectorActions"></div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTES DE CONFIGURACIÓN Y BALANCE DEL JUEGO
+    // =========================================================================
+    const LOGICAL_WIDTH = 980;
+    const LOGICAL_HEIGHT = 620;
+
+    // Cuadrícula de juego (13 columnas x 8 filas de 64 px)
+    const GRID_COLS = 13;
+    const GRID_ROWS = 8;
+    const TILE_SIZE = 64;
+    const GRID_X = 32;
+    const GRID_Y = 58;
+
+    const MAX_LIVES = 20;
+    const STARTING_EGGS = 120;
+    const TOTAL_WAVES = 10;
+    const STORAGE_KEY = 'defensa_gallinero_record_v1';
+
+    // Camino fijo en zigzag (lista ordenada de nodos [col, row])
+    const PATH_NODES = [
+      [-1, 1],
+      [2, 1],
+      [2, 6],
+      [5, 6],
+      [5, 1],
+      [8, 1],
+      [8, 6],
+      [11, 6],
+      [11, 3],
+      [13, 3]
+    ];
+
+    // Definiciones de las 3 defensas (se mejoran hasta 2 veces -> niveles 1, 2 y 3)
+    const TOWER_DEFS = {
+      gallo: {
+        id: 'gallo',
+        name: 'Gallo',
+        cost: 40,
+        role: 'Picotazo rápido (tierra y aire)',
+        targetsAir: true,
+        targetsGround: true,
+        levels: [
+          { range: 175, cooldown: 0.43, damage: 13, maxHp: 120, upgradeCost: 35 },
+          { range: 202, cooldown: 0.34, damage: 21, maxHp: 170, upgradeCost: 55 },
+          { range: 230, cooldown: 0.25, damage: 34, maxHp: 230, upgradeCost: 0 }
+        ]
+      },
+      perro: {
+        id: 'perro',
+        name: 'Perro Guardián',
+        cost: 75,
+        role: 'Daño en área (solo tierra)',
+        targetsAir: false,
+        targetsGround: true,
+        levels: [
+          { range: 138, cooldown: 1.25, damage: 27, aoeRadius: 78, maxHp: 190, upgradeCost: 60 },
+          { range: 158, cooldown: 1.05, damage: 44, aoeRadius: 92, maxHp: 260, upgradeCost: 95 },
+          { range: 178, cooldown: 0.88, damage: 70, aoeRadius: 108, maxHp: 350, upgradeCost: 0 }
+        ]
+      },
+      muro: {
+        id: 'muro',
+        name: 'Muro de Alambre',
+        cost: 30,
+        role: 'Bloquea y ralentiza en el camino',
+        targetsAir: false,
+        targetsGround: true,
+        levels: [
+          { range: 98, slowFactor: 0.48, blockTime: 1.35, maxHp: 240, upgradeCost: 28 },
+          { range: 106, slowFactor: 0.36, blockTime: 1.95, maxHp: 420, upgradeCost: 48 },
+          { range: 116, slowFactor: 0.24, blockTime: 2.65, maxHp: 680, upgradeCost: 0 }
+        ]
+      }
+    };
+
+    // Definiciones de los 3 enemigos
+    const ENEMY_DEFS = {
+      comadreja: {
+        id: 'comadreja',
+        name: 'Comadreja',
+        baseHp: 34,
+        speed: 118,
+        reward: 10,
+        flying: false,
+        breaksDefenses: false,
+        radius: 13
+      },
+      mapache: {
+        id: 'mapache',
+        name: 'Mapache',
+        baseHp: 105,
+        speed: 68,
+        reward: 18,
+        flying: false,
+        breaksDefenses: true,
+        attackDamage: 24,
+        attackCooldown: 0.95,
+        attackRange: 88,
+        radius: 17
+      },
+      gavilan: {
+        id: 'gavilan',
+        name: 'Gavilán',
+        baseHp: 58,
+        speed: 104,
+        reward: 16,
+        flying: true,
+        breaksDefenses: false,
+        radius: 16
+      }
+    };
+
+    // Configuración de las 10 oleadas de dificultad creciente
+    const WAVES = [
+      // Oleadas 1-3: introducción amigable
+      { groups: [{ type: 'comadreja', count: 8, interval: 1.15 }], hpScale: 1.0, tip: 'Oleada 1: ¡Comadrejas rápidas en camino!' },
+      { groups: [{ type: 'comadreja', count: 12, interval: 0.95 }], hpScale: 1.08, tip: 'Oleada 2: Más comadrejas avanzan por la llanura.' },
+      { groups: [{ type: 'comadreja', count: 9, interval: 0.9 }, { type: 'mapache', count: 3, interval: 1.8 }], hpScale: 1.15, tip: 'Oleada 3: ¡Llegan los mapaches! Pueden romper defensas.' },
+      // Oleadas 4-5: requiere área y muros
+      { groups: [{ type: 'comadreja', count: 12, interval: 0.78 }, { type: 'mapache', count: 6, interval: 1.4 }], hpScale: 1.26, tip: 'Oleada 4: Usa Muros de Alambre y Perros Guardianes.' },
+      { groups: [{ type: 'mapache', count: 4, interval: 1.3 }, { type: 'comadreja', count: 15, interval: 0.65 }, { type: 'mapache', count: 5, interval: 1.2 }], hpScale: 1.38, tip: 'Oleada 5: ¡Gran manada terrestre! Prepárate para el aire pronto.' },
+      // Oleada 6+: aparecen los gavilanes voladores
+      { groups: [{ type: 'comadreja', count: 10, interval: 0.7 }, { type: 'gavilan', count: 6, interval: 1.35 }, { type: 'mapache', count: 5, interval: 1.3 }], hpScale: 1.5, tip: 'Oleada 6: ¡Gavilanes voladores! Solo los Gallos los derriban.' },
+      { groups: [{ type: 'gavilan', count: 8, interval: 1.1 }, { type: 'mapache', count: 8, interval: 1.1 }, { type: 'comadreja', count: 14, interval: 0.55 }], hpScale: 1.68, tip: 'Oleada 7: Mejora tus defensas para resistir el asedio.' },
+      { groups: [{ type: 'mapache', count: 10, interval: 0.95 }, { type: 'comadreja', count: 18, interval: 0.48 }, { type: 'gavilan', count: 10, interval: 0.95 }], hpScale: 1.88, tip: 'Oleada 8: ¡Ataque combinado por tierra y aire!' },
+      { groups: [{ type: 'gavilan', count: 12, interval: 0.85 }, { type: 'comadreja', count: 22, interval: 0.42 }, { type: 'mapache', count: 13, interval: 0.85 }], hpScale: 2.12, tip: 'Oleada 9: ¡Penúltima oleada! Refuerza el corral.' },
+      { groups: [{ type: 'mapache', count: 10, interval: 0.8 }, { type: 'gavilan', count: 16, interval: 0.75 }, { type: 'comadreja', count: 26, interval: 0.36 }, { type: 'mapache', count: 8, interval: 0.7 }], hpScale: 2.42, tip: 'Oleada 10: ¡Asalto final al gallinero!' }
+    ];
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL Y REFERENCIAS AL DOM
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const hudLives = document.getElementById('hudLives');
+    const hudEggs = document.getElementById('hudEggs');
+    const hudWave = document.getElementById('hudWave');
+    const hudRecord = document.getElementById('hudRecord');
+    const startRecord = document.getElementById('startRecord');
+    const victoryRecord = document.getElementById('victoryRecord');
+    const defeatRecord = document.getElementById('defeatRecord');
+
+    const btnStartWave = document.getElementById('btnStartWave');
+    const btnSpeed = document.getElementById('btnSpeed');
+    const btnPause = document.getElementById('btnPause');
+    const btnSound = document.getElementById('btnSound');
+    const waveBanner = document.getElementById('waveBanner');
+
+    const screenStart = document.getElementById('screenStart');
+    const screenVictory = document.getElementById('screenVictory');
+    const screenDefeat = document.getElementById('screenDefeat');
+    const victorySummary = document.getElementById('victorySummary');
+    const defeatSummary = document.getElementById('defeatSummary');
+
+    const inspectorInfo = document.getElementById('inspectorInfo');
+    const inspectorActions = document.getElementById('inspectorActions');
+
+    // Mapa calculado de casillas del camino y puntos de ruta en píxeles
+    const pathSet = new Set();
+    const pathWaypoints = [];
+    const pathPolygons = [];
+    const decorDots = [];
+    const cornPositions = [];
+
+    // Estado completo de la partida
+    const state = {
+      screen: 'start', // 'start' | 'playing' | 'victory' | 'defeat'
+      lives: MAX_LIVES,
+      eggs: STARTING_EGGS,
+      totalEggsEarned: 0,
+      wave: 0,
+      waveActive: false,
+      spawnQueue: [],
+      spawnTimer: 0,
+      speedMultiplier: 1,
+      paused: false,
+      soundEnabled: true,
+      highScore: 0,
+      time: 0,
+      nextId: 1,
+      towers: [],
+      enemies: [],
+      projectiles: [],
+      shockwaves: [],
+      particles: [],
+      floatingTexts: [],
+      upgradeFlashes: [],
+      clouds: [],
+      coopHens: [],
+      selectedBuildType: null,
+      selectedTile: null,
+      selectedTowerId: null,
+      hoverTile: null,
+      lifeFlashTimer: 0,
+      bannerTimer: 0
+    };
+
+    // =========================================================================
+    // 3. SISTEMA DE SONIDO CON WEB AUDIO API
+    // =========================================================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+
+      if (type === 'shoot_gallo') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(760, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } else if (type === 'shoot_perro') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+        gain.gain.setValueAtTime(0.13, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      } else if (type === 'enemy_defeat') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.setValueAtTime(780, now + 0.05);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      } else if (type === 'build') {
+        [330, 440, 554].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+          gain.gain.setValueAtTime(0.12, now + idx * 0.045);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.11);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.045);
+          osc.stop(now + idx * 0.045 + 0.12);
+        });
+      } else if (type === 'upgrade') {
+        [523, 659, 784, 1046].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+          gain.gain.setValueAtTime(0.11, now + idx * 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.05);
+          osc.stop(now + idx * 0.05 + 0.15);
+        });
+      } else if (type === 'sell') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(980, now + 0.1);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      } else if (type === 'claw' || type === 'break') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(type === 'break' ? 160 : 210, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + (type === 'break' ? 0.22 : 0.09));
+        gain.gain.setValueAtTime(type === 'break' ? 0.14 : 0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (type === 'break' ? 0.23 : 0.1));
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + (type === 'break' ? 0.24 : 0.11));
+      } else if (type === 'lose_life') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.linearRampToValueAtTime(140, now + 0.24);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      } else if (type === 'victory') {
+        [523, 659, 784, 1046, 1318].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.14, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.36);
+        });
+      } else if (type === 'defeat') {
+        [330, 294, 247, 196].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+          gain.gain.setValueAtTime(0.11, now + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.13 + 0.32);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.13);
+          osc.stop(now + idx * 0.13 + 0.34);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 4. INICIALIZACIÓN DEL MAPA, CAMINO Y ELEMENTOS AMBIENTALES
+    // =========================================================================
+    function tileCenter(col, row) {
+      return {
+        x: GRID_X + col * TILE_SIZE + TILE_SIZE / 2,
+        y: GRID_Y + row * TILE_SIZE + TILE_SIZE / 2
+      };
+    }
+
+    function cellKey(col, row) {
+      return `${col},${row}`;
+    }
+
+    function isPathCell(col, row) {
+      return pathSet.has(cellKey(col, row));
+    }
+
+    function isValidGrassCell(col, row) {
+      return col >= 0 && col < GRID_COLS && row >= 0 && row < GRID_ROWS && !isPathCell(col, row);
+    }
+
+    function getTowerAt(col, row) {
+      return state.towers.find(t => t.col === col && t.row === row) || null;
+    }
+
+    function initMapGeometry() {
+      pathSet.clear();
+      pathWaypoints.length = 0;
+      pathPolygons.length = 0;
+
+      // Registrar puntos centrales del recorrido
+      for (let i = 0; i < PATH_NODES.length; i++) {
+        const [col, row] = PATH_NODES[i];
+        pathWaypoints.push(tileCenter(col, row));
+
+        if (i < PATH_NODES.length - 1) {
+          const [nCol, nRow] = PATH_NODES[i + 1];
+          const dc = Math.sign(nCol - col);
+          const dr = Math.sign(nRow - row);
+          let c = col;
+          let r = row;
+          while (true) {
+            if (c >= 0 && c < GRID_COLS && r >= 0 && r < GRID_ROWS) {
+              pathSet.add(cellKey(c, r));
+            }
+            if (c === nCol && r === nRow) break;
+            c += dc;
+            r += dr;
+          }
+        }
+      }
+
+      // Borde irregular determinista positivo a lo largo de la polilínea del camino
+      const seedNoise = (v) => Math.abs(Math.sin(v * 12.9898) * 43758.5453) % 1;
+      for (let i = 0; i < pathWaypoints.length - 1; i++) {
+        const a = pathWaypoints[i];
+        const b = pathWaypoints[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy);
+        const steps = Math.max(4, Math.floor(len / 18));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const px = a.x + dx * t;
+          const py = a.y + dy * t;
+          const n = seedNoise(i * 31 + s * 7.3);
+          const r = 23 + n * 5.5;
+          pathPolygons.push({
+            x: px + Math.sin(s * 2.1 + i) * 2.2,
+            y: py + Math.cos(s * 1.7 + i) * 2.2,
+            r
+          });
+        }
+      }
+
+      // Decoración fija de florecitas y briznas en casillas de hierba
+      decorDots.length = 0;
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (!isPathCell(c, r)) {
+            const base = tileCenter(c, r);
+            const h1 = Math.abs(Math.sin(c * 17.3 + r * 31.7));
+            const h2 = Math.abs(Math.cos(c * 23.1 + r * 11.9));
+            decorDots.push({
+              x: base.x + (h1 - 0.5) * 38,
+              y: base.y + (h2 - 0.5) * 38,
+              flower: h1 > 0.68,
+              color: h2 > 0.5 ? '#fff8b8' : '#ffd0e0'
+            });
+          }
+        }
+      }
+
+      // Hileras de plantas de maíz bordeando la llanura (arriba y abajo del mapa)
+      cornPositions.length = 0;
+      for (let x = 22; x < LOGICAL_WIDTH - 125; x += 26) {
+        cornPositions.push({ x, y: 50, phase: x * 0.04, scale: 0.92 });
+      }
+      for (let x = 20; x < LOGICAL_WIDTH - 24; x += 26) {
+        cornPositions.push({ x, y: LOGICAL_HEIGHT - 14, phase: x * 0.05 + 1.2, scale: 1.05 });
+        if (x % 52 === 20) {
+          cornPositions.push({ x: x + 13, y: LOGICAL_HEIGHT - 4, phase: x * 0.03 + 2.5, scale: 1.1 });
+        }
+      }
+      // Maíz adicional en el borde izquierdo (evitando la entrada del camino en fila 1)
+      for (let r = 2; r < GRID_ROWS; r++) {
+        cornPositions.push({ x: 16, y: GRID_Y + r * TILE_SIZE + 30, phase: r * 0.9, scale: 0.9 });
+      }
+    }
+
+    function initAmbientEntities() {
+      state.clouds = [
+        { x: 110, y: 20, scale: 1.0, speed: 12 },
+        { x: 420, y: 15, scale: 0.85, speed: 9 },
+        { x: 760, y: 23, scale: 1.15, speed: 14 }
+      ];
+
+      state.coopHens = [
+        { x: 912, y: 274, phase: 0.2, facing: -1 },
+        { x: 938, y: 292, phase: 1.8, facing: 1 },
+        { x: 902, y: 308, phase: 3.4, facing: -1 }
+      ];
+    }
+
+    // =========================================================================
+    // 5. PERSISTENCIA DE RÉCORD EN LOCALSTORAGE
+    // =========================================================================
+    function loadHighScore() {
+      try {
+        const val = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+        state.highScore = Number.isFinite(val) ? val : 0;
+      } catch (e) {
+        state.highScore = 0;
+      }
+    }
+
+    function saveHighScore(waveReached) {
+      if (waveReached > state.highScore) {
+        state.highScore = waveReached;
+        try {
+          localStorage.setItem(STORAGE_KEY, String(state.highScore));
+        } catch (e) {
+          // Ignorar errores de almacenamiento privado
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. REINICIO Y CONTROL DE PARTIDA
+    // =========================================================================
+    function resetGame() {
+      state.lives = MAX_LIVES;
+      state.eggs = STARTING_EGGS;
+      state.totalEggsEarned = 0;
+      state.wave = 0;
+      state.waveActive = false;
+      state.spawnQueue = [];
+      state.spawnTimer = 0;
+      state.paused = false;
+      state.towers = [];
+      state.enemies = [];
+      state.projectiles = [];
+      state.shockwaves = [];
+      state.particles = [];
+      state.floatingTexts = [];
+      state.upgradeFlashes = [];
+      state.selectedBuildType = null;
+      state.selectedTile = null;
+      state.selectedTowerId = null;
+      state.lifeFlashTimer = 0;
+      state.bannerTimer = 0;
+      waveBanner.classList.remove('visible');
+
+      btnPause.classList.remove('active');
+      btnPause.textContent = '⏸ Pausa';
+      updateHUD();
+      updateBuildPanel();
+      updateInspector();
+    }
+
+    function showBanner(text, duration = 3.6) {
+      waveBanner.textContent = text;
+      waveBanner.classList.add('visible');
+      state.bannerTimer = duration;
+    }
+
+    function startWave() {
+      if (state.screen !== 'playing' || state.waveActive || state.wave >= TOTAL_WAVES) return;
+      initAudio();
+
+      state.wave += 1;
+      state.waveActive = true;
+      state.spawnQueue = [];
+      state.spawnTimer = 0.25;
+
+      const waveCfg = WAVES[state.wave - 1];
+      for (const grp of waveCfg.groups) {
+        for (let i = 0; i < grp.count; i++) {
+          state.spawnQueue.push({
+            type: grp.type,
+            delay: grp.interval,
+            hpScale: waveCfg.hpScale
+          });
+        }
+      }
+
+      showBanner(waveCfg.tip, 4.0);
+      updateHUD();
+    }
+
+    function spawnEnemy(type, hpScale) {
+      const def = ENEMY_DEFS[type];
+      const startPos = pathWaypoints[0];
+      const maxHp = Math.round(def.baseHp * hpScale);
+
+      state.enemies.push({
+        id: state.nextId++,
+        type,
+        x: startPos.x,
+        y: startPos.y,
+        waypointIndex: 1,
+        hp: maxHp,
+        maxHp,
+        speed: def.speed,
+        reward: def.reward,
+        flying: def.flying,
+        breaksDefenses: def.breaksDefenses,
+        radius: def.radius,
+        animTime: Math.random() * 6,
+        facing: 1,
+        slowFactor: 1,
+        slowTimer: 0,
+        blockTimer: 0,
+        blockedByWalls: new Set(),
+        attackTimer: 0,
+        attackTargetId: null,
+        clawSwing: 0
+      });
+    }
+
+    // =========================================================================
+    // 7. ACCIONES DEL JUGADOR (CONSTRUIR, MEJORAR, VENDER, SELECCIONAR)
+    // =========================================================================
+    function getTowerCost(tower) {
+      const def = TOWER_DEFS[tower.type];
+      let total = def.cost;
+      for (let i = 0; i < tower.level - 1; i++) {
+        total += def.levels[i].upgradeCost;
+      }
+      return total;
+    }
+
+    function selectBuildTool(type) {
+      initAudio();
+      if (state.screen !== 'playing') return;
+
+      // Si había una casilla de hierba vacía seleccionada (flujo móvil: tocar casilla -> elegir defensa), construye directo
+      if (state.selectedTile && !getTowerAt(state.selectedTile.col, state.selectedTile.row)) {
+        const built = tryBuildTower(type, state.selectedTile.col, state.selectedTile.row);
+        if (built) {
+          state.selectedBuildType = null;
+          updateBuildPanel();
+          return;
+        }
+      }
+
+      if (state.selectedBuildType === type) {
+        state.selectedBuildType = null;
+      } else {
+        state.selectedBuildType = type;
+        state.selectedTowerId = null;
+        state.selectedTile = null;
+      }
+      updateBuildPanel();
+      updateInspector();
+    }
+
+    function tryBuildTower(type, col, row) {
+      const def = TOWER_DEFS[type];
+      if (!def || !isValidGrassCell(col, row)) return false;
+      if (getTowerAt(col, row)) return false;
+      if (state.eggs < def.cost) return false; // Nunca gastar más de lo que se tiene
+
+      state.eggs -= def.cost;
+      const center = tileCenter(col, row);
+      const lvlStats = def.levels[0];
+
+      const tower = {
+        id: state.nextId++,
+        type,
+        col,
+        row,
+        x: center.x,
+        y: center.y,
+        level: 1,
+        hp: lvlStats.maxHp,
+        maxHp: lvlStats.maxHp,
+        cooldownTimer: 0.1,
+        attackAnim: 0,
+        facing: 1
+      };
+
+      state.towers.push(tower);
+      state.selectedTowerId = tower.id;
+      state.selectedTile = { col, row };
+
+      // Partículas de construcción y sonido
+      spawnParticles(center.x, center.y, '#ffe699', 10, 55);
+      playSound('build');
+      updateHUD();
+      updateBuildPanel();
+      updateInspector();
+      return true;
+    }
+
+    function upgradeSelectedTower() {
+      const tower = state.towers.find(t => t.id === state.selectedTowerId);
+      if (!tower || tower.level >= 3) return;
+
+      const def = TOWER_DEFS[tower.type];
+      const cost = def.levels[tower.level - 1].upgradeCost;
+      if (state.eggs < cost) return; // Nunca gastar más de lo que se tiene
+
+      state.eggs -= cost;
+      tower.level += 1;
+      const newStats = def.levels[tower.level - 1];
+      tower.maxHp = newStats.maxHp;
+      tower.hp = newStats.maxHp; // Mejorar repara y fortalece la defensa
+
+      // Destello brillante al mejorar una defensa
+      state.upgradeFlashes.push({
+        x: tower.x,
+        y: tower.y,
+        timer: 0,
+        duration: 0.55
+      });
+      spawnParticles(tower.x, tower.y, '#ffd740', 16, 85);
+      playSound('upgrade');
+      updateHUD();
+      updateBuildPanel();
+      updateInspector();
+    }
+
+    function sellSelectedTower() {
+      const idx = state.towers.findIndex(t => t.id === state.selectedTowerId);
+      if (idx === -1) return;
+
+      const tower = state.towers[idx];
+      const refund = Math.floor(getTowerCost(tower) * 0.5);
+      state.eggs += refund;
+      state.towers.splice(idx, 1);
+      state.selectedTowerId = null;
+      state.selectedTile = null;
+
+      state.floatingTexts.push({
+        x: tower.x,
+        y: tower.y - 12,
+        text: `+${refund}`,
+        timer: 0,
+        duration: 1.0
+      });
+      spawnParticles(tower.x, tower.y, '#fff2b2', 12, 60);
+      playSound('sell');
+      updateHUD();
+      updateBuildPanel();
+      updateInspector();
+    }
+
+    function handleCanvasTap(col, row) {
+      if (state.screen !== 'playing') return;
+      initAudio();
+
+      if (col < 0 || col >= GRID_COLS || row < 0 || row >= GRID_ROWS) {
+        state.selectedTowerId = null;
+        state.selectedTile = null;
+        updateInspector();
+        return;
+      }
+
+      const existing = getTowerAt(col, row);
+      if (existing) {
+        // Seleccionar defensa existente para mostrar alcance, mejora y venta
+        state.selectedTowerId = existing.id;
+        state.selectedTile = { col, row };
+        state.selectedBuildType = null;
+        updateBuildPanel();
+        updateInspector();
+        return;
+      }
+
+      // Si hay una defensa elegida en el panel e hizo clic en hierba libre -> construir
+      if (state.selectedBuildType) {
+        if (isValidGrassCell(col, row)) {
+          const built = tryBuildTower(state.selectedBuildType, col, row);
+          if (built) {
+            state.selectedBuildType = null;
+            updateBuildPanel();
+          } else {
+            showBanner('¡No tienes suficientes huevos de oro!', 1.8);
+          }
+        } else {
+          showBanner('Solo puedes construir en casillas de hierba.', 1.8);
+        }
+        return;
+      }
+
+      // En móvil o escritorio sin herramienta activa: tocar casilla de hierba la selecciona o deselecciona
+      if (isValidGrassCell(col, row)) {
+        if (state.selectedTile && state.selectedTile.col === col && state.selectedTile.row === row) {
+          state.selectedTile = null;
+        } else {
+          state.selectedTile = { col, row };
+        }
+        state.selectedTowerId = null;
+      } else {
+        state.selectedTile = null;
+        state.selectedTowerId = null;
+      }
+      updateInspector();
+    }
+
+    // =========================================================================
+    // 8. ACTUALIZACIÓN DE SIMULACIÓN (DELTA TIME)
+    // =========================================================================
+    function spawnParticles(x, y, color, count, speed = 70) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.4 + Math.random() * 0.8);
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 15,
+          size: 3 + Math.random() * 4,
+          color,
+          timer: 0,
+          duration: 0.35 + Math.random() * 0.3
+        });
+      }
+    }
+
+    function damageEnemy(enemy, amount) {
+      if (enemy.hp <= 0) return;
+      enemy.hp -= amount;
+      if (enemy.hp <= 0) {
+        enemy.hp = 0;
+        state.eggs += enemy.reward;
+        state.totalEggsEarned += enemy.reward;
+
+        // Partículas y número flotante con huevos de oro ganados
+        const burstColor = enemy.type === 'gavilan' ? '#d4a373' : enemy.type === 'mapache' ? '#a0a6ad' : '#d67e43';
+        spawnParticles(enemy.x, enemy.y, burstColor, 14, 90);
+        spawnParticles(enemy.x, enemy.y, '#ffd54f', 6, 65);
+        state.floatingTexts.push({
+          x: enemy.x,
+          y: enemy.y - 16,
+          text: `+${enemy.reward}`,
+          timer: 0,
+          duration: 1.1
+        });
+
+        playSound('enemy_defeat');
+        updateHUD();
+        updateBuildPanel();
+        updateInspector();
+      }
+    }
+
+    function damageTower(tower, amount) {
+      tower.hp -= amount;
+      spawnParticles(tower.x, tower.y, '#d6b48a', 5, 45);
+      if (tower.hp <= 0) {
+        spawnParticles(tower.x, tower.y, '#8b5a2b', 16, 95);
+        playSound('break');
+        state.towers = state.towers.filter(t => t.id !== tower.id);
+        if (state.selectedTowerId === tower.id) {
+          state.selectedTowerId = null;
+          state.selectedTile = null;
+          updateInspector();
+        }
+      } else {
+        playSound('claw');
+        if (state.selectedTowerId === tower.id) {
+          updateInspector();
+        }
+      }
+    }
+
+    function updateSpawner(dt) {
+      if (!state.waveActive || state.spawnQueue.length === 0) return;
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        const next = state.spawnQueue.shift();
+        spawnEnemy(next.type, next.hpScale);
+        state.spawnTimer = state.spawnQueue.length > 0 ? state.spawnQueue[0].delay : 0;
+      }
+    }
+
+    function findAdjacentDefenseForRaccoon(enemy) {
+      const def = ENEMY_DEFS.mapache;
+      let bestWall = null;
+      let bestWallDist = Infinity;
+      let bestOther = null;
+      let bestOtherDist = Infinity;
+
+      for (const tower of state.towers) {
+        const d = Math.hypot(tower.x - enemy.x, tower.y - enemy.y);
+        if (d <= def.attackRange) {
+          if (tower.type === 'muro') {
+            if (d < bestWallDist) {
+              bestWallDist = d;
+              bestWall = tower;
+            }
+          } else if (d < bestOtherDist) {
+            bestOtherDist = d;
+            bestOther = tower;
+          }
+        }
+      }
+      return bestWall || bestOther;
+    }
+
+    function updateEnemies(dt) {
+      for (const enemy of state.enemies) {
+        if (enemy.hp <= 0) continue;
+        enemy.animTime += dt;
+        if (enemy.clawSwing > 0) enemy.clawSwing = Math.max(0, enemy.clawSwing - dt * 3);
+
+        // Decaer ralentización
+        if (enemy.slowTimer > 0) {
+          enemy.slowTimer -= dt;
+          if (enemy.slowTimer <= 0) enemy.slowFactor = 1;
+        }
+
+        // Comprobar efecto de Muros de Alambre en enemigos terrestres
+        if (!enemy.flying) {
+          for (const tower of state.towers) {
+            if (tower.type !== 'muro') continue;
+            const stats = TOWER_DEFS.muro.levels[tower.level - 1];
+            const dist = Math.hypot(tower.x - enemy.x, tower.y - enemy.y);
+            if (dist <= stats.range) {
+              enemy.slowFactor = Math.min(enemy.slowFactor, stats.slowFactor);
+              enemy.slowTimer = 0.25;
+              if (!enemy.blockedByWalls.has(tower.id)) {
+                enemy.blockedByWalls.add(tower.id);
+                enemy.blockTimer = Math.max(enemy.blockTimer, stats.blockTime);
+                tower.attackAnim = 0.3;
+              }
+            }
+          }
+        }
+
+        // Los mapaches atacan y rompen defensas adyacentes
+        if (enemy.breaksDefenses) {
+          const targetTower = findAdjacentDefenseForRaccoon(enemy);
+          if (targetTower) {
+            enemy.facing = targetTower.x >= enemy.x ? 1 : -1;
+            enemy.attackTimer -= dt;
+            if (enemy.attackTimer <= 0) {
+              enemy.attackTimer = ENEMY_DEFS.mapache.attackCooldown;
+              enemy.clawSwing = 1;
+              damageTower(targetTower, ENEMY_DEFS.mapache.attackDamage);
+            }
+            // Mientras golpea la defensa se detiene frente a ella
+            continue;
+          }
+        }
+
+        // Si está bloqueado por un Muro de Alambre, espera antes de abrirse paso
+        if (enemy.blockTimer > 0) {
+          enemy.blockTimer -= dt;
+          continue;
+        }
+
+        // Avanzar hacia el siguiente punto del camino en zigzag
+        const target = pathWaypoints[enemy.waypointIndex];
+        if (!target) continue;
+
+        const dx = target.x - enemy.x;
+        const dy = target.y - enemy.y;
+        const dist = Math.hypot(dx, dy);
+        const step = enemy.speed * enemy.slowFactor * dt;
+
+        if (Math.abs(dx) > 1) {
+          enemy.facing = dx >= 0 ? 1 : -1;
+        }
+
+        if (dist <= step) {
+          enemy.x = target.x;
+          enemy.y = target.y;
+          enemy.waypointIndex += 1;
+
+          // ¿Llegó al gallinero?
+          if (enemy.waypointIndex >= pathWaypoints.length) {
+            enemy.hp = 0;
+            enemy.reachedCoop = true;
+            state.lives = Math.max(0, state.lives - 1);
+            state.lifeFlashTimer = 0.45;
+            spawnParticles(886, 282, '#ffffff', 12, 80);
+            playSound('lose_life');
+            updateHUD();
+          }
+        } else {
+          enemy.x += (dx / dist) * step;
+          enemy.y += (dy / dist) * step;
+        }
+      }
+
+      // Limpiar enemigos muertos o que llegaron al corral
+      state.enemies = state.enemies.filter(e => e.hp > 0 && !e.reachedCoop);
+    }
+
+    function updateTowers(dt) {
+      for (const tower of state.towers) {
+        if (tower.attackAnim > 0) {
+          tower.attackAnim = Math.max(0, tower.attackAnim - dt * 3.5);
+        }
+        if (tower.type === 'muro') continue;
+
+        const def = TOWER_DEFS[tower.type];
+        const stats = def.levels[tower.level - 1];
+        tower.cooldownTimer -= dt;
+        if (tower.cooldownTimer > 0) continue;
+
+        // Elegir el enemigo válido más adelantado dentro del alcance
+        let bestEnemy = null;
+        let bestProgress = -1;
+        for (const enemy of state.enemies) {
+          if (enemy.hp <= 0) continue;
+          if (enemy.flying && !def.targetsAir) continue;
+          if (!enemy.flying && !def.targetsGround) continue;
+
+          const dist = Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
+          if (dist <= stats.range) {
+            const progress = enemy.waypointIndex * 1000 - (
+              pathWaypoints[enemy.waypointIndex]
+                ? Math.hypot(pathWaypoints[enemy.waypointIndex].x - enemy.x, pathWaypoints[enemy.waypointIndex].y - enemy.y)
+                : 0
+            );
+            if (progress > bestProgress) {
+              bestProgress = progress;
+              bestEnemy = enemy;
+            }
+          }
+        }
+
+        if (bestEnemy) {
+          tower.cooldownTimer = stats.cooldown;
+          tower.attackAnim = 1;
+          tower.facing = bestEnemy.x >= tower.x ? 1 : -1;
+
+          state.projectiles.push({
+            type: tower.type,
+            x: tower.x + tower.facing * 12,
+            y: tower.y - 10,
+            targetId: bestEnemy.id,
+            lastX: bestEnemy.x,
+            lastY: bestEnemy.y,
+            speed: tower.type === 'gallo' ? 480 : 320,
+            damage: stats.damage,
+            aoeRadius: stats.aoeRadius || 0,
+            trail: []
+          });
+
+          playSound(tower.type === 'gallo' ? 'shoot_gallo' : 'shoot_perro');
+        }
+      }
+    }
+
+    function updateProjectiles(dt) {
+      const remaining = [];
+      for (const proj of state.projectiles) {
+        const target = state.enemies.find(e => e.id === proj.targetId && e.hp > 0);
+        const tx = target ? target.x : proj.lastX;
+        const ty = target ? target.y : proj.lastY;
+        proj.lastX = tx;
+        proj.lastY = ty;
+
+        // Guardar estela
+        proj.trail.push({ x: proj.x, y: proj.y });
+        if (proj.trail.length > 7) proj.trail.shift();
+
+        const dx = tx - proj.x;
+        const dy = ty - proj.y;
+        const dist = Math.hypot(dx, dy);
+        const step = proj.speed * dt;
+
+        if (dist <= step + 8) {
+          // Impacto
+          if (proj.type === 'perro') {
+            // Daño en área solo terrestre
+            state.shockwaves.push({
+              x: tx,
+              y: ty,
+              maxRadius: proj.aoeRadius,
+              timer: 0,
+              duration: 0.32
+            });
+            for (const enemy of state.enemies) {
+              if (enemy.hp > 0 && !enemy.flying) {
+                if (Math.hypot(enemy.x - tx, enemy.y - ty) <= proj.aoeRadius) {
+                  damageEnemy(enemy, proj.damage);
+                }
+              }
+            }
+          } else if (target) {
+            damageEnemy(target, proj.damage);
+            spawnParticles(tx, ty, '#fff3b0', 4, 45);
+          }
+        } else {
+          proj.x += (dx / dist) * step;
+          proj.y += (dy / dist) * step;
+          remaining.push(proj);
+        }
+      }
+      state.projectiles = remaining;
+      state.enemies = state.enemies.filter(e => e.hp > 0 && !e.reachedCoop);
+    }
+
+    function updateEffects(dt, ambientDt) {
+      // Nubes que pasan suavemente por el cielo
+      for (const cloud of state.clouds) {
+        cloud.x += cloud.speed * ambientDt;
+        if (cloud.x > LOGICAL_WIDTH + 90) {
+          cloud.x = -90;
+        }
+      }
+
+      // Gallinitas animadas en el corral
+      for (const hen of state.coopHens) {
+        hen.phase += ambientDt * 2.8;
+      }
+
+      if (state.lifeFlashTimer > 0) {
+        state.lifeFlashTimer = Math.max(0, state.lifeFlashTimer - ambientDt);
+      }
+
+      if (state.bannerTimer > 0) {
+        state.bannerTimer -= ambientDt;
+        if (state.bannerTimer <= 0) {
+          waveBanner.classList.remove('visible');
+        }
+      }
+
+      state.shockwaves = state.shockwaves.filter(s => {
+        s.timer += dt;
+        return s.timer < s.duration;
+      });
+
+      state.particles = state.particles.filter(p => {
+        p.timer += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 120 * dt;
+        return p.timer < p.duration;
+      });
+
+      state.floatingTexts = state.floatingTexts.filter(ft => {
+        ft.timer += dt;
+        ft.y -= 28 * dt;
+        return ft.timer < ft.duration;
+      });
+
+      state.upgradeFlashes = state.upgradeFlashes.filter(uf => {
+        uf.timer += dt;
+        return uf.timer < uf.duration;
+      });
+    }
+
+    function checkWaveAndEndConditions() {
+      if (state.screen !== 'playing') return;
+
+      // Derrota si se pierden todas las gallinas
+      if (state.lives <= 0) {
+        state.screen = 'defeat';
+        saveHighScore(state.wave);
+        defeatSummary.textContent = `Resististe hasta la oleada ${state.wave} de ${TOTAL_WAVES} y ganaste ${state.totalEggsEarned} huevos de oro.`;
+        defeatRecord.textContent = state.highScore;
+        screenDefeat.classList.remove('hidden');
+        playSound('defeat');
+        updateHUD();
+        return;
+      }
+
+      // Fin de oleada actual
+      if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
+        state.waveActive = false;
+        saveHighScore(state.wave);
+
+        if (state.wave >= TOTAL_WAVES) {
+          state.screen = 'victory';
+          victorySummary.textContent = `¡Has completado las ${TOTAL_WAVES} oleadas conservando ${state.lives} de ${MAX_LIVES} gallinas!`;
+          victoryRecord.textContent = state.highScore;
+          screenVictory.classList.remove('hidden');
+          spawnParticles(490, 260, '#ffd54f', 30, 160);
+          spawnParticles(490, 260, '#ff6b6b', 25, 140);
+          playSound('victory');
+        } else {
+          showBanner(`¡Oleada ${state.wave} superada! Prepara tus defensas para la oleada ${state.wave + 1}.`, 3.2);
+        }
+        updateHUD();
+      }
+    }
+
+    function updateSimulation(rawDt) {
+      state.time += rawDt;
+
+      const simActive = state.screen === 'playing' && !state.paused;
+      const simDt = simActive ? rawDt * state.speedMultiplier : 0;
+
+      if (simDt > 0) {
+        updateSpawner(simDt);
+        updateEnemies(simDt);
+        updateTowers(simDt);
+        updateProjectiles(simDt);
+        checkWaveAndEndConditions();
+      }
+
+      updateEffects(simDt > 0 ? simDt : rawDt * 0.4, rawDt);
+    }
+
+    // =========================================================================
+    // 9. DIBUJADO CARTOON EN HTML5 CANVAS (TODO CON CÓDIGO)
+    // =========================================================================
+    function drawSoftShadow(ctxTarget, x, y, rx, ry, alpha = 0.24) {
+      ctxTarget.save();
+      ctxTarget.fillStyle = `rgba(22, 36, 14, ${alpha})`;
+      ctxTarget.beginPath();
+      ctxTarget.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctxTarget.fill();
+      ctxTarget.restore();
+    }
+
+    function drawCloud(ctxTarget, x, y, scale) {
+      ctxTarget.save();
+      ctxTarget.translate(x, y);
+      ctxTarget.scale(scale, scale);
+
+      // Sombra proyectada en la llanura bajo la nube
+      ctxTarget.fillStyle = 'rgba(30, 58, 22, 0.08)';
+      ctxTarget.beginPath();
+      ctxTarget.ellipse(15, 78, 52, 16, 0, 0, Math.PI * 2);
+      ctxTarget.fill();
+
+      // Nube esponjosa cartoon
+      ctxTarget.fillStyle = '#ffffff';
+      ctxTarget.strokeStyle = '#cde4f5';
+      ctxTarget.lineWidth = 2;
+      ctxTarget.beginPath();
+      ctxTarget.arc(-20, 4, 15, 0, Math.PI * 2);
+      ctxTarget.arc(0, -3, 20, 0, Math.PI * 2);
+      ctxTarget.arc(22, 4, 14, 0, Math.PI * 2);
+      ctxTarget.roundRect(-26, 2, 52, 16, 8);
+      ctxTarget.fill();
+      ctxTarget.restore();
+    }
+
+    function drawCornPlant(ctxTarget, x, y, phase, scale) {
+      const sway = Math.sin(state.time * 2.1 + phase) * 3.2;
+      ctxTarget.save();
+      ctxTarget.translate(x, y);
+      ctxTarget.scale(scale, scale);
+
+      drawSoftShadow(ctxTarget, 2, 2, 11, 4.5, 0.2);
+
+      // Tallo verde
+      ctxTarget.strokeStyle = '#2d6e1e';
+      ctxTarget.lineWidth = 4;
+      ctxTarget.lineCap = 'round';
+      ctxTarget.beginPath();
+      ctxTarget.moveTo(0, 2);
+      ctxTarget.quadraticCurveTo(sway * 0.5, -14, sway, -28);
+      ctxTarget.stroke();
+
+      // Hojas arqueadas
+      ctxTarget.fillStyle = '#4aa832';
+      ctxTarget.beginPath();
+      ctxTarget.moveTo(sway * 0.3, -10);
+      ctxTarget.quadraticCurveTo(-12, -17, -14, -6);
+      ctxTarget.quadraticCurveTo(-6, -9, sway * 0.3, -10);
+      ctxTarget.fill();
+
+      ctxTarget.beginPath();
+      ctxTarget.moveTo(sway * 0.5, -16);
+      ctxTarget.quadraticCurveTo(13 + sway * 0.4, -22, 14 + sway * 0.3, -10);
+      ctxTarget.quadraticCurveTo(6 + sway * 0.4, -14, sway * 0.5, -16);
+      ctxTarget.fill();
+
+      // Mazorca dorada
+      ctxTarget.fillStyle = '#f7c325';
+      ctxTarget.strokeStyle = '#b57b06';
+      ctxTarget.lineWidth = 1.2;
+      ctxTarget.beginPath();
+      ctxTarget.ellipse(4 + sway * 0.6, -15, 3.8, 6.2, 0.35, 0, Math.PI * 2);
+      ctxTarget.fill();
+      ctxTarget.stroke();
+
+      // Espiga superior
+      ctxTarget.strokeStyle = '#e8c456';
+      ctxTarget.lineWidth = 2;
+      ctxTarget.beginPath();
+      ctxTarget.moveTo(sway, -28);
+      ctxTarget.lineTo(sway - 3, -34);
+      ctxTarget.moveTo(sway, -28);
+      ctxTarget.lineTo(sway + 3, -34);
+      ctxTarget.stroke();
+
+      ctxTarget.restore();
+    }
+
+    function drawBackgroundAndPlains() {
+      // Cielo luminoso superior de la llanura central
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 56);
+      skyGrad.addColorStop(0, '#72c5f7');
+      skyGrad.addColorStop(1, '#cdeeff');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 56);
+
+      // Sol cálido
+      ctx.fillStyle = '#ffe566';
+      ctx.beginPath();
+      ctx.arc(890, 22, 17, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pradera verde de la llanura
+      const grassGrad = ctx.createLinearGradient(0, 46, 0, LOGICAL_HEIGHT);
+      grassGrad.addColorStop(0, '#7dc955');
+      grassGrad.addColorStop(0.5, '#6bb844');
+      grassGrad.addColorStop(1, '#589e35');
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, 44, LOGICAL_WIDTH, LOGICAL_HEIGHT - 44);
+
+      // Tablero sutil en las casillas de hierba para lectura táctica clara
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (!isPathCell(c, r)) {
+            const tx = GRID_X + c * TILE_SIZE;
+            const ty = GRID_Y + r * TILE_SIZE;
+            ctx.fillStyle = (c + r) % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(20,55,10,0.045)';
+            ctx.fillRect(tx + 1, ty + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          }
+        }
+      }
+
+      // Briznas de hierba y florecitas
+      for (const dot of decorDots) {
+        ctx.fillStyle = '#4d922b';
+        ctx.beginPath();
+        ctx.moveTo(dot.x - 3, dot.y + 3);
+        ctx.lineTo(dot.x, dot.y - 4);
+        ctx.lineTo(dot.x + 3, dot.y + 3);
+        ctx.fill();
+
+        if (dot.flower) {
+          ctx.fillStyle = dot.color;
+          ctx.beginPath();
+          ctx.arc(dot.x + 5, dot.y - 1, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f2a900';
+          ctx.beginPath();
+          ctx.arc(dot.x + 5, dot.y - 1, 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Nubes que pasan
+      for (const cloud of state.clouds) {
+        drawCloud(ctx, cloud.x, cloud.y, cloud.scale);
+      }
+    }
+
+    function drawDirtPath() {
+      ctx.save();
+      // Borde exterior de tierra oscura / pasto pisado irregular
+      ctx.fillStyle = '#8b5e34';
+      for (const blob of pathPolygons) {
+        ctx.beginPath();
+        ctx.arc(blob.x, blob.y + 2, blob.r + 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cuerpo principal del camino de tierra cálida
+      ctx.fillStyle = '#d39f64';
+      for (const blob of pathPolygons) {
+        ctx.beginPath();
+        ctx.arc(blob.x, blob.y, blob.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Franja central más clara y desgastada
+      ctx.fillStyle = '#e3b67e';
+      for (let i = 0; i < pathPolygons.length; i++) {
+        const blob = pathPolygons[i];
+        ctx.beginPath();
+        ctx.arc(blob.x, blob.y, blob.r * 0.56, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Piedritas decorativas en el camino
+        if (i % 5 === 1) {
+          ctx.fillStyle = '#9c744c';
+          ctx.beginPath();
+          ctx.ellipse(blob.x + 7, blob.y - 5, 3, 2, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e3b67e';
+        }
+      }
+
+      // Flecha suave de entrada en el extremo izquierdo
+      const entry = tileCenter(0, 1);
+      ctx.fillStyle = 'rgba(255, 245, 200, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(entry.x - 42, entry.y - 8);
+      ctx.lineTo(entry.x - 26, entry.y);
+      ctx.lineTo(entry.x - 42, entry.y + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawCoop() {
+      const coopX = 874;
+      const coopY = 230;
+      ctx.save();
+
+      // Sombra suave del gallinero y corral
+      drawSoftShadow(ctx, coopX + 46, coopY + 104, 52, 16, 0.28);
+
+      // Corral con malla metálica delante del gallinero
+      const fenceX = coopX - 2;
+      const fenceY = coopY + 34;
+      const fenceW = 94;
+      const fenceH = 68;
+
+      ctx.fillStyle = '#a4bd62';
+      ctx.strokeStyle = '#5c3718';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(fenceX, fenceY, fenceW, fenceH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Malla metálica dibujada con líneas cruzadas
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(fenceX + 2, fenceY + 2, fenceW - 4, fenceH - 4, 6);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(235, 242, 248, 0.75)';
+      ctx.lineWidth = 1.3;
+      for (let i = -fenceH; i < fenceW + fenceH; i += 9) {
+        ctx.beginPath();
+        ctx.moveTo(fenceX + i, fenceY);
+        ctx.lineTo(fenceX + i + fenceH, fenceY + fenceH);
+        ctx.moveTo(fenceX + i + fenceH, fenceY);
+        ctx.lineTo(fenceX + i, fenceY + fenceH);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Postes de madera de la malla metálica
+      const posts = [
+        [fenceX, fenceY], [fenceX + fenceW / 2, fenceY], [fenceX + fenceW, fenceY],
+        [fenceX, fenceY + fenceH], [fenceX + fenceW / 2, fenceY + fenceH], [fenceX + fenceW, fenceY + fenceH]
+      ];
+      for (const [px, py] of posts) {
+        ctx.fillStyle = '#7b481d';
+        ctx.strokeStyle = '#47270d';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(px - 3, py - 5, 6, 10);
+        ctx.strokeRect(px - 3, py - 5, 6, 10);
+      }
+
+      // Gallinitas dentro del corral de malla metálica
+      for (const hen of state.coopHens) {
+        const bob = Math.abs(Math.sin(hen.phase)) * 2.5;
+        ctx.save();
+        ctx.translate(hen.x, hen.y - bob);
+        ctx.scale(hen.facing, 1);
+        ctx.fillStyle = '#fffaf0';
+        ctx.strokeStyle = '#8b6a44';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Cabeza y cresta
+        ctx.beginPath();
+        ctx.arc(5, -4, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e53935';
+        ctx.beginPath();
+        ctx.arc(5, -8, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f9a825';
+        ctx.beginPath();
+        ctx.moveTo(8, -4);
+        ctx.lineTo(11, -3);
+        ctx.lineTo(8, -2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Caseta principal del gallinero de madera
+      ctx.fillStyle = '#c8803c';
+      ctx.strokeStyle = '#5c3718';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(coopX + 10, coopY - 12, 74, 52, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tablones horizontales de madera
+      ctx.strokeStyle = '#995c24';
+      ctx.lineWidth = 1.5;
+      for (let y = coopY; y <= coopY + 28; y += 11) {
+        ctx.beginPath();
+        ctx.moveTo(coopX + 12, y);
+        ctx.lineTo(coopX + 82, y);
+        ctx.stroke();
+      }
+
+      // Puerta arqueada con rampa hacia el camino
+      ctx.fillStyle = '#47270d';
+      ctx.beginPath();
+      ctx.arc(coopX + 28, coopY + 24, 9, Math.PI, 0);
+      ctx.lineTo(coopX + 37, coopY + 40);
+      ctx.lineTo(coopX + 19, coopY + 40);
+      ctx.closePath();
+      ctx.fill();
+
+      // Techo rojo a dos aguas del gallinero
+      ctx.fillStyle = '#d9483b';
+      ctx.strokeStyle = '#7c2119';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(coopX + 2, coopY - 10);
+      ctx.lineTo(coopX + 47, coopY - 36);
+      ctx.lineTo(coopX + 92, coopY - 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Ventana circular en el hastial
+      ctx.fillStyle = '#ffe58f';
+      ctx.strokeStyle = '#5c3718';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(coopX + 47, coopY - 19, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Dibujo reutilizable para los 3 tipos de defensas (tanto en el mapa como en los iconos)
+    function drawTowerSprite(ctxTarget, type, level, x, y, facing = 1, attackAnim = 0, time = 0) {
+      ctxTarget.save();
+      ctxTarget.translate(x, y);
+
+      if (type === 'gallo') {
+        const peckOffset = attackAnim * 7;
+        ctxTarget.scale(facing, 1);
+
+        // Patas amarillas
+        ctxTarget.strokeStyle = '#e09100';
+        ctxTarget.lineWidth = 2.6;
+        ctxTarget.beginPath();
+        ctxTarget.moveTo(-4, 10);
+        ctxTarget.lineTo(-4, 18);
+        ctxTarget.moveTo(4, 10);
+        ctxTarget.lineTo(4, 18);
+        ctxTarget.stroke();
+
+        // Plumas de cola coloridas
+        ctxTarget.fillStyle = level >= 3 ? '#f5b922' : '#2f7a3e';
+        ctxTarget.strokeStyle = '#1b4723';
+        ctxTarget.lineWidth = 1.6;
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(-13, -3, 8, 5, -0.5, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        ctxTarget.fillStyle = level >= 2 ? '#ff7043' : '#1e5b70';
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(-15, -9, 7, 4, -0.8, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Cuerpo regordete blanco/dorado
+        ctxTarget.fillStyle = level === 3 ? '#fff3c4' : '#fffdf5';
+        ctxTarget.strokeStyle = '#5c3718';
+        ctxTarget.lineWidth = 2;
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(0 + peckOffset * 0.3, 2, 13, 11, 0, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Ala
+        ctxTarget.fillStyle = level >= 2 ? '#f7c85c' : '#e6dcc8';
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(-2 + peckOffset * 0.2, 3, 7, 5, 0.2, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Cabeza
+        const hx = 7 + peckOffset;
+        const hy = -9 + attackAnim * 3;
+        ctxTarget.fillStyle = '#fffdf5';
+        ctxTarget.beginPath();
+        ctxTarget.arc(hx, hy, 7.5, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Cresta roja (o corona en nivel 3)
+        ctxTarget.fillStyle = '#e53935';
+        ctxTarget.beginPath();
+        ctxTarget.arc(hx - 2, hy - 8, 3.5, 0, Math.PI * 2);
+        ctxTarget.arc(hx + 2, hy - 8.5, 3.2, 0, Math.PI * 2);
+        ctxTarget.fill();
+
+        if (level >= 3) {
+          ctxTarget.fillStyle = '#ffd54f';
+          ctxTarget.strokeStyle = '#9c6b00';
+          ctxTarget.lineWidth = 1.2;
+          ctxTarget.beginPath();
+          ctxTarget.moveTo(hx - 5, hy - 7);
+          ctxTarget.lineTo(hx - 4, hy - 14);
+          ctxTarget.lineTo(hx, hy - 10);
+          ctxTarget.lineTo(hx + 4, hy - 14);
+          ctxTarget.lineTo(hx + 5, hy - 7);
+          ctxTarget.closePath();
+          ctxTarget.fill();
+          ctxTarget.stroke();
+        }
+
+        // Pico y barbilla
+        ctxTarget.fillStyle = '#ffb300';
+        ctxTarget.beginPath();
+        ctxTarget.moveTo(hx + 6, hy - 2);
+        ctxTarget.lineTo(hx + 14, hy + 1);
+        ctxTarget.lineTo(hx + 6, hy + 4);
+        ctxTarget.closePath();
+        ctxTarget.fill();
+
+        ctxTarget.fillStyle = '#e53935';
+        ctxTarget.beginPath();
+        ctxTarget.arc(hx + 4, hy + 6, 2.5, 0, Math.PI * 2);
+        ctxTarget.fill();
+
+        // Ojo
+        ctxTarget.fillStyle = '#22150a';
+        ctxTarget.beginPath();
+        ctxTarget.arc(hx + 3, hy - 2, 1.6, 0, Math.PI * 2);
+        ctxTarget.fill();
+      } else if (type === 'perro') {
+        const bounce = attackAnim * 4;
+        ctxTarget.scale(facing, 1);
+
+        // Cola meneándose
+        const tailWag = Math.sin(time * 9) * 0.28;
+        ctxTarget.save();
+        ctxTarget.translate(-12, 4);
+        ctxTarget.rotate(-0.6 + tailWag);
+        ctxTarget.fillStyle = '#a86428';
+        ctxTarget.strokeStyle = '#4a290b';
+        ctxTarget.lineWidth = 1.8;
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(0, -6, 3.5, 7, 0, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+        ctxTarget.restore();
+
+        // Cuerpo robusto
+        ctxTarget.fillStyle = '#c87e3a';
+        ctxTarget.strokeStyle = '#4a290b';
+        ctxTarget.lineWidth = 2;
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(-1, 5 - bounce * 0.4, 15, 11, 0, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Patas delanteras
+        ctxTarget.fillStyle = '#e2a362';
+        ctxTarget.beginPath();
+        ctxTarget.roundRect(-9, 10, 6, 9, 3);
+        ctxTarget.roundRect(4, 10, 6, 9, 3);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Collar según nivel
+        ctxTarget.strokeStyle = level === 3 ? '#ffd54f' : level === 2 ? '#e53935' : '#3a8fd4';
+        ctxTarget.lineWidth = 4;
+        ctxTarget.beginPath();
+        ctxTarget.moveTo(2, -1 - bounce);
+        ctxTarget.lineTo(10, 4 - bounce);
+        ctxTarget.stroke();
+
+        // Cabeza
+        const hx = 7;
+        const hy = -7 - bounce;
+        ctxTarget.fillStyle = '#d98f46';
+        ctxTarget.strokeStyle = '#4a290b';
+        ctxTarget.lineWidth = 2;
+        ctxTarget.beginPath();
+        ctxTarget.arc(hx, hy, 10, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Hocico claro
+        ctxTarget.fillStyle = '#f3cc9b';
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(hx + 6, hy + 2, 6, 4.5, 0, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Nariz
+        ctxTarget.fillStyle = '#24170c';
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(hx + 10, hy, 2.5, 2, 0, 0, Math.PI * 2);
+        ctxTarget.fill();
+
+        // Oreja caída
+        ctxTarget.fillStyle = '#754116';
+        ctxTarget.beginPath();
+        ctxTarget.ellipse(hx - 6, hy - 1, 4.2, 7.5, 0.25, 0, Math.PI * 2);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Ojo
+        ctxTarget.fillStyle = '#24170c';
+        ctxTarget.beginPath();
+        ctxTarget.arc(hx + 2, hy - 3, 1.8, 0, Math.PI * 2);
+        ctxTarget.fill();
+      } else if (type === 'muro') {
+        const rattle = attackAnim * Math.sin(time * 40) * 2.5;
+        ctxTarget.translate(rattle, 0);
+
+        // Base de madera reforzada
+        ctxTarget.fillStyle = level >= 3 ? '#7c5329' : '#9c6835';
+        ctxTarget.strokeStyle = '#47270d';
+        ctxTarget.lineWidth = 2;
+
+        // Postes verticales
+        ctxTarget.beginPath();
+        ctxTarget.roundRect(-20, -14, 8, 28, 3);
+        ctxTarget.roundRect(12, -14, 8, 28, 3);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Travesaño horizontal
+        ctxTarget.fillStyle = '#b37a42';
+        ctxTarget.beginPath();
+        ctxTarget.roundRect(-22, -4, 44, 8, 3);
+        ctxTarget.fill();
+        ctxTarget.stroke();
+
+        // Espirales de alambre metálico (más gruesas y doradas/brillantes al mejorar)
+        ctxTarget.strokeStyle = level === 3 ? '#ffe082' : level === 2 ? '#cfd8dc' : '#90a4ae';
+        ctxTarget.lineWidth = level === 3 ? 2.8 : 2.2;
+        ctxTarget.beginPath();
+        for (let wx = -18; wx <= 14; wx += 8) {
+          ctxTarget.ellipse(wx + 4, -8, 6, 8, 0.2, 0, Math.PI * 2);
+        }
+        ctxTarget.stroke();
+
+        // Púas pequeñas
+        ctxTarget.strokeStyle = '#455a64';
+        ctxTarget.lineWidth = 1.4;
+        for (let px = -14; px <= 14; px += 7) {
+          ctxTarget.beginPath();
+          ctxTarget.moveTo(px - 2, -15);
+          ctxTarget.lineTo(px + 2, -11);
+          ctxTarget.moveTo(px + 2, -15);
+          ctxTarget.lineTo(px - 2, -11);
+          ctxTarget.stroke();
+        }
+      }
+
+      ctxTarget.restore();
+    }
+
+    function drawTowers() {
+      for (const tower of state.towers) {
+        const stats = TOWER_DEFS[tower.type].levels[tower.level - 1];
+
+        // Mostrar alcance si está seleccionada
+        if (tower.id === state.selectedTowerId) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 224, 102, 0.16)';
+          ctx.strokeStyle = 'rgba(255, 193, 7, 0.9)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.arc(tower.x, tower.y, stats.range, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Si es Muro de Alambre, dibujar aura sutil y púas hacia el camino adyacente
+        if (tower.type === 'muro') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(215, 228, 235, 0.42)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          ctx.arc(tower.x, tower.y, stats.range * 0.72, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Conectar visualmente el alambre con casillas de camino adyacentes
+          const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          ctx.setLineDash([]);
+          ctx.strokeStyle = tower.level === 3 ? 'rgba(255, 224, 130, 0.75)' : 'rgba(180, 198, 208, 0.75)';
+          ctx.lineWidth = 2.2;
+          for (const [dc, dr] of dirs) {
+            if (isPathCell(tower.col + dc, tower.row + dr)) {
+              const targetEdgeX = tower.x + dc * (TILE_SIZE * 0.56);
+              const targetEdgeY = tower.y + dr * (TILE_SIZE * 0.56);
+              ctx.beginPath();
+              ctx.moveTo(tower.x + dc * 16 - dr * 12, tower.y + dr * 16 - dc * 12);
+              ctx.lineTo(targetEdgeX - dr * 16, targetEdgeY - dc * 16);
+              ctx.lineTo(targetEdgeX + dr * 16, targetEdgeY + dc * 16);
+              ctx.lineTo(tower.x + dc * 16 + dr * 12, tower.y + dr * 16 + dc * 12);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+
+        // Sombra suave bajo la defensa
+        drawSoftShadow(ctx, tower.x, tower.y + 17, 19, 7, 0.26);
+
+        // Dibujar sprite de la defensa
+        drawTowerSprite(ctx, tower.type, tower.level, tower.x, tower.y, tower.facing, tower.attackAnim, state.time);
+
+        // Estrellas de nivel (1 a 3)
+        for (let s = 0; s < tower.level; s++) {
+          const sx = tower.x - ((tower.level - 1) * 8) / 2 + s * 8;
+          const sy = tower.y - 25;
+          ctx.fillStyle = '#ffd54f';
+          ctx.strokeStyle = '#7c4d00';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Barra de vida si fue dañada por mapaches
+        if (tower.hp < tower.maxHp) {
+          const bw = 36;
+          const ratio = Math.max(0, tower.hp / tower.maxHp);
+          ctx.fillStyle = 'rgba(25, 18, 10, 0.8)';
+          ctx.fillRect(tower.x - bw / 2 - 1, tower.y + 21, bw + 2, 6);
+          ctx.fillStyle = ratio > 0.5 ? '#66bb6a' : ratio > 0.25 ? '#ffa726' : '#ef5350';
+          ctx.fillRect(tower.x - bw / 2, tower.y + 22, bw * ratio, 4);
+        }
+      }
+    }
+
+    function drawEnemy(enemy) {
+      ctx.save();
+
+      // Sombra suave (más desplazada y pequeña si el gavilán va volando)
+      const shadowY = enemy.flying ? enemy.y + 26 : enemy.y + 13;
+      const shadowRx = enemy.flying ? 12 : enemy.radius * 0.95;
+      drawSoftShadow(ctx, enemy.x, shadowY, shadowRx, 5, enemy.flying ? 0.2 : 0.28);
+
+      const flyBob = enemy.flying ? Math.sin(enemy.animTime * 8) * 4 : 0;
+      ctx.translate(enemy.x, enemy.y + flyBob);
+
+      // Halo azulado si está ralentizado o atascado en alambre
+      if (enemy.slowTimer > 0 || enemy.blockTimer > 0) {
+        ctx.strokeStyle = enemy.blockTimer > 0 ? 'rgba(255, 193, 7, 0.85)' : 'rgba(130, 215, 255, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, enemy.radius + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.scale(enemy.facing, 1);
+
+      if (enemy.type === 'comadreja') {
+        const legSwing = Math.sin(enemy.animTime * 16) * 4.5;
+        // Patas animadas
+        ctx.strokeStyle = '#5c2d12';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-6, 5);
+        ctx.lineTo(-6 + legSwing, 12);
+        ctx.moveTo(5, 5);
+        ctx.lineTo(5 - legSwing, 12);
+        ctx.stroke();
+
+        // Cola peluda
+        ctx.fillStyle = '#a85124';
+        ctx.strokeStyle = '#471e09';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(-13, 0, 7, 3.5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cuerpo alargado
+        ctx.fillStyle = '#c8642d';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 11, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Panza crema
+        ctx.fillStyle = '#f8e4c1';
+        ctx.beginPath();
+        ctx.ellipse(1, 5, 7, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cabeza y orejas
+        ctx.fillStyle = '#c8642d';
+        ctx.beginPath();
+        ctx.arc(9, -2, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(6, -7, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ojo pícaro y nariz
+        ctx.fillStyle = '#1b1109';
+        ctx.beginPath();
+        ctx.arc(11, -3, 1.5, 0, Math.PI * 2);
+        ctx.arc(15, -1, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (enemy.type === 'mapache') {
+        const legSwing = enemy.clawSwing > 0 ? 0 : Math.sin(enemy.animTime * 10) * 4;
+        // Patas animadas
+        ctx.strokeStyle = '#33383e';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-7, 7);
+        ctx.lineTo(-7 + legSwing, 15);
+        ctx.moveTo(6, 7);
+        ctx.lineTo(6 - legSwing, 15);
+        ctx.stroke();
+
+        // Cola anillada
+        ctx.fillStyle = '#757d87';
+        ctx.strokeStyle = '#2d3238';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(-16, 1, 8, 4.8, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#2d3238';
+        ctx.fillRect(-19, -2, 3, 6);
+        ctx.fillRect(-13, -2, 3, 6);
+
+        // Cuerpo robusto
+        ctx.fillStyle = '#8b939e';
+        ctx.beginPath();
+        ctx.ellipse(-1, 2, 14, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cabeza con antifaz oscuro
+        ctx.fillStyle = '#9aa2ad';
+        ctx.beginPath();
+        ctx.arc(10, -3, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Orejas
+        ctx.beginPath();
+        ctx.arc(6, -10, 3, 0, Math.PI * 2);
+        ctx.arc(12, -10, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Antifaz característico
+        ctx.fillStyle = '#262b30';
+        ctx.beginPath();
+        ctx.ellipse(12, -3, 5.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ojo brillante
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(12.5, -3.5, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Garra animada al romper defensas
+        if (enemy.clawSwing > 0) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(15, -6);
+          ctx.lineTo(23, 2);
+          ctx.moveTo(16, -2);
+          ctx.lineTo(24, 6);
+          ctx.stroke();
+        }
+      } else if (enemy.type === 'gavilan') {
+        const wingFlap = Math.sin(enemy.animTime * 15) * 11;
+
+        // Ala trasera batiente
+        ctx.fillStyle = '#6e4726';
+        ctx.strokeStyle = '#331d0c';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-2, -2);
+        ctx.quadraticCurveTo(-8, -16 + wingFlap, -16, -10 + wingFlap);
+        ctx.lineTo(-4, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cola en abanico
+        ctx.fillStyle = '#9c6638';
+        ctx.beginPath();
+        ctx.moveTo(-10, 1);
+        ctx.lineTo(-20, -4);
+        ctx.lineTo(-20, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cuerpo
+        ctx.fillStyle = '#8b572a';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 6.5, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pecho moteado
+        ctx.fillStyle = '#f2dec0';
+        ctx.beginPath();
+        ctx.ellipse(3, 3, 7, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ala delantera batiente
+        ctx.fillStyle = '#a46936';
+        ctx.beginPath();
+        ctx.moveTo(1, 0);
+        ctx.quadraticCurveTo(-4, -18 - wingFlap * 0.85, -14, -12 - wingFlap * 0.85);
+        ctx.lineTo(-3, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cabeza y pico ganchudo
+        ctx.fillStyle = '#6e4726';
+        ctx.beginPath();
+        ctx.arc(11, -3, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f5b922';
+        ctx.beginPath();
+        ctx.moveTo(15, -4);
+        ctx.lineTo(22, -1);
+        ctx.lineTo(16, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffe082';
+        ctx.beginPath();
+        ctx.arc(12.5, -4, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Barra de vida sobre cada enemigo
+      const bw = 30;
+      const ratio = Math.max(0, enemy.hp / enemy.maxHp);
+      const barY = -enemy.radius - 11;
+      ctx.fillStyle = 'rgba(20, 15, 8, 0.82)';
+      ctx.fillRect(-bw / 2 - 1, barY - 1, bw + 2, 6);
+      ctx.fillStyle = ratio > 0.55 ? '#66d149' : ratio > 0.28 ? '#ffc107' : '#f44336';
+      ctx.fillRect(-bw / 2, barY, bw * ratio, 4);
+
+      ctx.restore();
+    }
+
+    function drawProjectilesAndEffects() {
+      // Ondas de choque del Perro Guardián
+      for (const sw of state.shockwaves) {
+        const t = sw.timer / sw.duration;
+        const r = sw.maxRadius * (0.25 + 0.75 * t);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 196, 54, ${(1 - t) * 0.85})`;
+        ctx.fillStyle = `rgba(255, 224, 130, ${(1 - t) * 0.22})`;
+        ctx.lineWidth = 4 * (1 - t) + 1;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Proyectiles con estela
+      for (const proj of state.projectiles) {
+        ctx.save();
+
+        // Estela degradada
+        if (proj.trail.length > 1) {
+          for (let i = 0; i < proj.trail.length; i++) {
+            const pt = proj.trail[i];
+            const alpha = ((i + 1) / proj.trail.length) * 0.55;
+            const radius = proj.type === 'perro' ? 2 + i * 0.8 : 1.5 + i * 0.5;
+            ctx.fillStyle = proj.type === 'perro'
+              ? `rgba(255, 179, 0, ${alpha})`
+              : `rgba(255, 245, 180, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Cabeza del proyectil
+        if (proj.type === 'gallo') {
+          ctx.fillStyle = '#fff9c4';
+          ctx.strokeStyle = '#e65100';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(proj.x, proj.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#ffca28';
+          ctx.strokeStyle = '#bf360c';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(proj.x, proj.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // Destellos al mejorar defensas
+      for (const uf of state.upgradeFlashes) {
+        const t = uf.timer / uf.duration;
+        const radius = 14 + t * 44;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 235, 90, ${1 - t})`;
+        ctx.lineWidth = 5 * (1 - t);
+        ctx.beginPath();
+        ctx.arc(uf.x, uf.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Rayos de destello
+        ctx.translate(uf.x, uf.y);
+        ctx.rotate(t * 1.4);
+        ctx.fillStyle = `rgba(255, 248, 170, ${(1 - t) * 0.85})`;
+        for (let i = 0; i < 8; i++) {
+          ctx.rotate(Math.PI / 4);
+          ctx.beginPath();
+          ctx.moveTo(0, -4);
+          ctx.lineTo(radius * 0.9, 0);
+          ctx.lineTo(0, 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Partículas
+      for (const p of state.particles) {
+        const alpha = Math.max(0, 1 - p.timer / p.duration);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * alpha), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Números flotantes con huevos de oro ganados
+      for (const ft of state.floatingTexts) {
+        const alpha = Math.max(0, 1 - ft.timer / ft.duration);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = 'bold 16px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+
+        // Mini huevo de oro junto al número
+        ctx.fillStyle = '#f7be22';
+        ctx.strokeStyle = '#754600';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(ft.x - 16, ft.y - 5, 4.2, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#3b2000';
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(ft.text, ft.x + 6, ft.y);
+        ctx.fillStyle = '#ffe45e';
+        ctx.fillText(ft.text, ft.x + 6, ft.y);
+        ctx.restore();
+      }
+    }
+
+    function drawPlacementGuides() {
+      // Casilla tocada sin herramienta (móvil / selección rápida)
+      if (state.selectedTile && !state.selectedTowerId) {
+        const tx = GRID_X + state.selectedTile.col * TILE_SIZE;
+        const ty = GRID_Y + state.selectedTile.row * TILE_SIZE;
+        ctx.save();
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        ctx.restore();
+      }
+
+      if (!state.selectedBuildType || state.screen !== 'playing') return;
+
+      // Resaltar ligeramente todas las casillas de hierba construibles
+      ctx.save();
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (isValidGrassCell(c, r) && !getTowerAt(c, r)) {
+            const tx = GRID_X + c * TILE_SIZE;
+            const ty = GRID_Y + r * TILE_SIZE;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(tx + 4, ty + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+          }
+        }
+      }
+
+      // Previsualización en el cursor si hay hover válido
+      if (state.hoverTile) {
+        const { col, row } = state.hoverTile;
+        if (col >= 0 && col < GRID_COLS && row >= 0 && row < GRID_ROWS) {
+          const canBuild = isValidGrassCell(col, row) && !getTowerAt(col, row) && state.eggs >= TOWER_DEFS[state.selectedBuildType].cost;
+          const center = tileCenter(col, row);
+          const stats = TOWER_DEFS[state.selectedBuildType].levels[0];
+
+          ctx.fillStyle = canBuild ? 'rgba(92, 224, 64, 0.28)' : 'rgba(235, 64, 52, 0.32)';
+          ctx.fillRect(GRID_X + col * TILE_SIZE + 2, GRID_Y + row * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+          ctx.strokeStyle = canBuild ? 'rgba(255, 240, 120, 0.85)' : 'rgba(255, 100, 100, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, stats.range, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.7;
+          drawTowerSprite(ctx, state.selectedBuildType, 1, center.x, center.y, 1, 0, state.time);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawCornRows() {
+      for (const corn of cornPositions) {
+        drawCornPlant(ctx, corn.x, corn.y, corn.phase, corn.scale);
+      }
+    }
+
+    function render() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.round(LOGICAL_WIDTH * dpr);
+      const targetH = Math.round(LOGICAL_HEIGHT * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      drawBackgroundAndPlains();
+      drawDirtPath();
+      drawPlacementGuides();
+      drawCoop();
+      drawTowers();
+
+      // Ordenar enemigos por altura Y para superposición natural (y voladores arriba)
+      const sortedEnemies = [...state.enemies].sort((a, b) => {
+        if (a.flying !== b.flying) return a.flying ? 1 : -1;
+        return a.y - b.y;
+      });
+      for (const enemy of sortedEnemies) {
+        drawEnemy(enemy);
+      }
+
+      drawCornRows();
+      drawProjectilesAndEffects();
+
+      // Destello rojo al perder una gallina
+      if (state.lifeFlashTimer > 0) {
+        ctx.fillStyle = `rgba(220, 38, 38, ${state.lifeFlashTimer * 0.45})`;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      }
+
+      // Indicador visual de pausa sobre el lienzo
+      if (state.paused && state.screen === 'playing') {
+        ctx.fillStyle = 'rgba(20, 28, 12, 0.35)';
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        ctx.fillStyle = '#fff9e6';
+        ctx.strokeStyle = '#3b2410';
+        ctx.lineWidth = 5;
+        ctx.font = '900 36px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeText('⏸ JUEGO EN PAUSA', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
+        ctx.fillText('⏸ JUEGO EN PAUSA', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
+      }
+    }
+
+    function renderBuildIcons() {
+      const map = [
+        ['iconGallo', 'gallo'],
+        ['iconPerro', 'perro'],
+        ['iconMuro', 'muro']
+      ];
+      for (const [id, type] of map) {
+        const iconCanvas = document.getElementById(id);
+        const ictx = iconCanvas.getContext('2d');
+        ictx.clearRect(0, 0, 44, 44);
+        drawSoftShadow(ictx, 22, 36, 13, 4, 0.25);
+        drawTowerSprite(ictx, type, 1, 22, 24, 1, 0, 0);
+      }
+    }
+
+    // =========================================================================
+    // 10. ACTUALIZACIÓN DE INTERFAZ (HUD, PANEL DE CONSTRUCCIÓN E INSPECTOR)
+    // =========================================================================
+    function updateHUD() {
+      hudLives.textContent = `${state.lives} / ${MAX_LIVES}`;
+      hudEggs.textContent = String(state.eggs);
+      hudWave.textContent = `${state.wave} / ${TOTAL_WAVES}`;
+      hudRecord.textContent = String(state.highScore);
+      startRecord.textContent = String(state.highScore);
+
+      if (state.waveActive) {
+        btnStartWave.disabled = true;
+        btnStartWave.textContent = `⏳ Oleada ${state.wave} en curso`;
+      } else if (state.wave >= TOTAL_WAVES) {
+        btnStartWave.disabled = true;
+        btnStartWave.textContent = '✅ Oleadas completadas';
+      } else {
+        btnStartWave.disabled = false;
+        btnStartWave.textContent = `▶ Iniciar oleada ${state.wave + 1}`;
+      }
+    }
+
+    function updateBuildPanel() {
+      const cards = document.querySelectorAll('.tower-card');
+      cards.forEach(card => {
+        const type = card.dataset.tower;
+        const cost = TOWER_DEFS[type].cost;
+        card.classList.toggle('cant-afford', state.eggs < cost);
+        card.classList.toggle('selected', state.selectedBuildType === type);
+      });
+    }
+
+    function updateInspector() {
+      inspectorActions.innerHTML = '';
+
+      const tower = state.towers.find(t => t.id === state.selectedTowerId);
+      if (tower) {
+        const def = TOWER_DEFS[tower.type];
+        const stats = def.levels[tower.level - 1];
+        const refund = Math.floor(getTowerCost(tower) * 0.5);
+
+        let statsText = `Nivel ${tower.level}/3 · ${def.role}`;
+        if (tower.type === 'muro') {
+          const slowPct = Math.round((1 - stats.slowFactor) * 100);
+          statsText = `Nivel ${tower.level}/3 · Ralentiza ${slowPct}% · Resistencia ${Math.ceil(tower.hp)}/${tower.maxHp}`;
+        } else {
+          statsText = `Nivel ${tower.level}/3 · Daño ${stats.damage} · Vida ${Math.ceil(tower.hp)}/${tower.maxHp}`;
+        }
+
+        inspectorInfo.innerHTML = `
+          <span class="inspector-title">${def.name}</span>
+          <span>${statsText}</span>
+        `;
+
+        // Botón Mejorar (hasta 2 mejoras -> nivel 3)
+        const upBtn = document.createElement('button');
+        upBtn.className = 'btn btn-upgrade';
+        if (tower.level < 3) {
+          const upCost = stats.upgradeCost;
+          upBtn.textContent = `⬆ Mejorar (${upCost} 🥚)`;
+          upBtn.disabled = state.eggs < upCost;
+          upBtn.addEventListener('click', upgradeSelectedTower);
+        } else {
+          upBtn.textContent = '⭐ Nivel máx.';
+          upBtn.disabled = true;
+        }
+        inspectorActions.appendChild(upBtn);
+
+        // Botón Vender (recupera 50 %)
+        const sellBtn = document.createElement('button');
+        sellBtn.className = 'btn btn-sell';
+        sellBtn.textContent = `💰 Vender (+${refund})`;
+        sellBtn.addEventListener('click', sellSelectedTower);
+        inspectorActions.appendChild(sellBtn);
+        return;
+      }
+
+      if (state.selectedTile) {
+        inspectorInfo.innerHTML = `
+          <span class="inspector-title">Casilla de hierba lista</span>
+          <span>Toca Gallo, Perro o Muro en el panel para construir aquí.</span>
+        `;
+        return;
+      }
+
+      if (state.selectedBuildType) {
+        const def = TOWER_DEFS[state.selectedBuildType];
+        inspectorInfo.innerHTML = `
+          <span class="inspector-title">Construyendo: ${def.name}</span>
+          <span>Toca cualquier casilla de hierba verde para colocarlo.</span>
+        `;
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'btn btn-sell';
+        cancelBtn.textContent = '✕ Cancelar';
+        cancelBtn.addEventListener('click', () => {
+          state.selectedBuildType = null;
+          updateBuildPanel();
+          updateInspector();
+        });
+        inspectorActions.appendChild(cancelBtn);
+        return;
+      }
+
+      inspectorInfo.innerHTML = `
+        <span class="inspector-title">Consejo táctico</span>
+        <span>Selecciona una defensa o toca una casilla de hierba para construir o mejorar.</span>
+      `;
+    }
+
+    // =========================================================================
+    // 11. EVENTOS DE RATÓN, TÁCTIL Y BOTONES
+    // =========================================================================
+    function clientToGrid(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const lx = ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+      const ly = ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+      const col = Math.floor((lx - GRID_X) / TILE_SIZE);
+      const row = Math.floor((ly - GRID_Y) / TILE_SIZE);
+      return { col, row };
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse') {
+        state.hoverTile = clientToGrid(e.clientX, e.clientY);
+      }
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      state.hoverTile = null;
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      state.selectedBuildType = null;
+      state.selectedTowerId = null;
+      state.selectedTile = null;
+      updateBuildPanel();
+      updateInspector();
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) return;
+      const { col, row } = clientToGrid(e.clientX, e.clientY);
+      handleCanvasTap(col, row);
+    });
+
+    document.querySelectorAll('.tower-card').forEach(card => {
+      card.addEventListener('click', () => {
+        selectBuildTool(card.dataset.tower);
+      });
+    });
+
+    btnStartWave.addEventListener('click', startWave);
+
+    btnSpeed.addEventListener('click', () => {
+      initAudio();
+      state.speedMultiplier = state.speedMultiplier === 1 ? 2 : 1;
+      btnSpeed.classList.toggle('active', state.speedMultiplier === 2);
+      btnSpeed.textContent = state.speedMultiplier === 2 ? '⏩ ×2' : '⏩ ×1';
+    });
+
+    btnPause.addEventListener('click', () => {
+      if (state.screen !== 'playing') return;
+      initAudio();
+      state.paused = !state.paused;
+      btnPause.classList.toggle('active', state.paused);
+      btnPause.textContent = state.paused ? '▶ Reanudar' : '⏸ Pausa';
+    });
+
+    btnSound.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      btnSound.textContent = state.soundEnabled ? '🔊' : '🔇';
+      if (state.soundEnabled) initAudio();
+    });
+
+    document.getElementById('btnPlay').addEventListener('click', () => {
+      initAudio();
+      screenStart.classList.add('hidden');
+      state.screen = 'playing';
+      resetGame();
+    });
+
+    document.getElementById('btnPlayAgainWin').addEventListener('click', () => {
+      initAudio();
+      screenVictory.classList.add('hidden');
+      state.screen = 'playing';
+      resetGame();
+    });
+
+    document.getElementById('btnPlayAgainLose').addEventListener('click', () => {
+      initAudio();
+      screenDefeat.classList.add('hidden');
+      state.screen = 'playing';
+      resetGame();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        state.selectedBuildType = null;
+        state.selectedTowerId = null;
+        state.selectedTile = null;
+        updateBuildPanel();
+        updateInspector();
+      } else if (e.key === ' ' && state.screen === 'playing') {
+        e.preventDefault();
+        btnPause.click();
+      }
+    });
+
+    // =========================================================================
+    // 12. BUCLE PRINCIPAL CON REQUESTANIMATIONFRAME Y DELTA TIME
+    // =========================================================================
+    let lastTimestamp = 0;
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const rawDt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      updateSimulation(rawDt);
+      render();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Respaldo de roundRect para compatibilidad total entre navegadores
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        const radius = Math.min(typeof r === 'number' ? r : 0, w / 2, h / 2);
+        this.beginPath();
+        this.moveTo(x + radius, y);
+        this.arcTo(x + w, y, x + w, y + h, radius);
+        this.arcTo(x + w, y + h, x, y + h, radius);
+        this.arcTo(x, y + h, x, y, radius);
+        this.arcTo(x, y, x + w, y, radius);
+        this.closePath();
+        return this;
+      };
+    }
+
+    // Arranque inicial
+    loadHighScore();
+    initMapGeometry();
+    initAmbientEntities();
+    renderBuildIcons();
+    resetGame();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
